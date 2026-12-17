@@ -138,6 +138,7 @@ const api = {
   },
   premiereSaveTempAudio: (trackId: number, start: number, end: number, bytes: Uint8Array): Promise<string> =>
     ipcRenderer.invoke(IpcChannels.premiereSaveTempAudio, trackId, start, end, bytes),
+  studioSendTrack: (trackId: number): Promise<void> => ipcRenderer.invoke(IpcChannels.studioSendTrack, trackId),
   premiereSendTrack: (payload: SendToPremierePayload): Promise<{ success: boolean; error?: string }> =>
     ipcRenderer.invoke(IpcChannels.premiereSendTrack, payload),
   premiereExpectDrop: (payload: SendToPremierePayload): Promise<{ success: boolean; error?: string }> =>

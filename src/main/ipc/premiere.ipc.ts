@@ -13,6 +13,8 @@ import {
   setIncomingRequestHandler,
   type BridgeResponse
 } from '../premiereBridge'
+import { sendToStudio } from '../studioBridge'
+import { findTrackById } from '../db/repositories/tracksRepo'
 import { saveSharedLog } from '../sync/syncService'
 
 const TEMP_AUDIO_DIR = join(app.getPath('temp'), 'bijoumusic-premiere')
@@ -206,6 +208,7 @@ async function sweepOldTempAudio(): Promise<void> {
 }
 
 export function registerPremiereIpc(): void {
+  ipcMain.handle(IpcChannels.studioSendTrack, (_event, id: number) => sendToStudio(id))
   void sweepOldTempAudio()
   ipcMain.handle(IpcChannels.premierePing, (): Promise<boolean> => pingPremiere())
 
@@ -266,6 +269,13 @@ export function registerPremiereIpc(): void {
     async (_event, trackId: number, start: number, end: number, bytes: Uint8Array): Promise<string> => {
       await mkdir(TEMP_AUDIO_DIR, { recursive: true })
       const filePath = join(TEMP_AUDIO_DIR, `track-${trackId}-${Math.round(start * 1000)}-${Math.round(end * 1000)}-preview.wav`)
+      // Studio resolves a dragged preview to the original even after Music exits.
+      // The normal temp sweep removes the metadata along with the preview.
+      const row = findTrackById(trackId)
+      if (row) {
+        await writeFile(filePath + '.json', JSON.stringify({ path: row.current_path, start, end }))
+          .catch((err) => console.warn('Studio preview metadata:', err))
+      }
       try {
         if ((await stat(filePath)).size === bytes.byteLength) return filePath
       } catch {

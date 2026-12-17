@@ -48,6 +48,20 @@ function NowPlayingBar(): React.JSX.Element {
   const premiereExport = usePremiereExport(currentTrack)
   const [sendingToPremiere, setSendingToPremiere] = useState(false)
 
+  const [sendingToStudio, setSendingToStudio] = useState(false)
+
+  async function sendToStudio(): Promise<void> {
+    if (!currentTrack || sendingToStudio) return
+    setSendingToStudio(true)
+    try {
+      await window.api.studioSendTrack(currentTrack.id)
+    } catch (err) {
+      alert(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSendingToStudio(false)
+    }
+  }
+
   async function handlePremiereButtonClick(): Promise<void> {
     if (!premiereConnected) {
       alert("Premiere extension not connected — open Premiere with the BijouMusic panel loaded, then try again.")
@@ -149,8 +163,8 @@ function NowPlayingBar(): React.JSX.Element {
             premiereExport.notifyExpectedDrop()
             window.api.startTrackDrag([premiereExport.getDragPath()])
           }}
-          aria-label="Drag into Premiere or DaVinci"
-          title="Drag into Premiere or DaVinci"
+          aria-label="Drag into Bijou Studio, Premiere or DaVinci"
+          title="Drag into Bijou Studio, Premiere or DaVinci"
         >
           <DragHandleIcon size={16} />
         </button>
@@ -170,6 +184,17 @@ function NowPlayingBar(): React.JSX.Element {
         >
           <span className={`${styles.premiereStatusDot} ${premiereConnected ? styles.premiereStatusDotOn : ''}`} />
           <SendIcon size={16} />
+        </button>
+
+        <button
+          className={styles.premiereStatusBtn}
+          disabled={!currentTrack || sendingToStudio}
+          onClick={() => void sendToStudio()}
+          aria-label="Send to Bijou Studio"
+          title="Place the track or selected range at the Bijou Studio playhead"
+        >
+          <SendIcon size={14} />
+          {sendingToStudio ? 'Sending…' : 'Studio'}
         </button>
 
         <EnergySelector track={currentTrack} />

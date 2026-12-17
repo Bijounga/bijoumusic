@@ -58,6 +58,7 @@ export const IpcChannels = {
   premiereGetStatus: 'premiere:get-status',
   premiereStatusChanged: 'premiere:status-changed',
   premiereSaveTempAudio: 'premiere:save-temp-audio',
+  studioSendTrack: 'studio:send-track',
   premiereSendTrack: 'premiere:send-track',
   premiereExpectDrop: 'premiere:expect-drop',
   premiereAnalyzeRequest: 'premiere:analyze-request',

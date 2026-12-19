@@ -1,5 +1,5 @@
 /**
- * Pulls a flat preview image out of the art files Ibrahim draws in.
+ * Pulls a flat preview image out of the art files the user draws in.
  * Every reader returns { kind: "png"|"rgba", ... } so the renderer can turn it into a bitmap:
  *   png  -> { png: Buffer }
  *   rgba -> { width, height, rgba: Buffer }

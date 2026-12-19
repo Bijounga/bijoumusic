@@ -10,7 +10,7 @@ Electron desktop app for Windows 11 (plain HTML, CSS and JS in a window; no brow
 
 ## Users
 
-One person: Ibrahim, a video editor who draws every thumbnail for his own YouTube channel from scratch in Procreate, Clip Studio Paint and Photoshop. He does not reuse assets or templates, so each thumbnail starts as a blank page. He works at a PC with a pen tablet, tests software by hand and reports what he sees in plain terms. Nobody else uses it, and it is not for clients.
+One person: a video editor who draws every thumbnail for his own YouTube channel from scratch in Procreate, Clip Studio Paint and Photoshop. He does not reuse assets or templates, so each thumbnail starts as a blank page. He works at a PC with a pen tablet, tests software by hand and reports what he sees in plain terms. Nobody else uses it, and it is not for clients.
 
 ## Product Purpose
 

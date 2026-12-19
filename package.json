@@ -3,7 +3,7 @@
   "version": "0.2.15",
   "description": "BijouMusic — local music library browser for video editing",
   "main": "./out/main/index.js",
-  "author": "ibrahim",
+  "author": "Bijounga",
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",

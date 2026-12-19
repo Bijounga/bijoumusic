@@ -7,3 +7,5 @@ release
 .DS_Store
 *.backup-*
 build-premiere
+# Google sign-in secrets: never committed
+client_secret_*.json

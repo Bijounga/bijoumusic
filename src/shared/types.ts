@@ -242,6 +242,13 @@ export interface BuildUpSpan {
   score: number
 }
 
+export interface BuildUpMoment extends BuildUpSpan {
+  /** It's how the song opens, rather than something that happens later on. */
+  intro: boolean
+  /** Already tagged (and, if this song's builds were bookmarked, this one was too). */
+  done: boolean
+}
+
 export interface BuildUpResult {
   /** Every copy of this song in the library (usually one). */
   trackIds: number[]
@@ -251,9 +258,9 @@ export interface BuildUpResult {
   /** The song's loudness over time, 0-1, for a small picture of its shape. */
   curve: number[]
   slow: BuildUpSpan | null
-  moment: BuildUpSpan | null
+  /** Every separate climb in the song. */
+  moments: BuildUpMoment[]
   hasSlowTag: boolean
-  hasMomentTag: boolean
 }
 
 export interface BuildUpScan {

@@ -22,6 +22,8 @@ const TAG_GROUP = 'Shape'
 const MOMENT_START_LABEL = 'Build starts'
 const MOMENT_PEAK_LABEL = 'Build peaks'
 
+/** A bookmark up to this long before a build still belongs to it. */
+const SAME_BUILD_SECONDS = 8
 const READ_AT_ONCE = 24
 const CURVE_POINTS = 90
 
@@ -69,6 +71,19 @@ async function scanForBuildUps(onProgress: (done: number, total: number) => void
     for (const a of assignments) if (a.tag_id === tagId) tagged[kind].add(a.track_id)
   }
 
+  const bookmarkedStarts = new Map<number, number[]>()
+  for (const b of listAllBookmarks()) {
+    if (b.label === MOMENT_START_LABEL) bookmarkedStarts.set(b.track_id, [...(bookmarkedStarts.get(b.track_id) ?? []), b.position_seconds])
+  }
+  // A tagged song can still have a build that wasn't found (or wasn't ticked) last time.
+  // If its builds were bookmarked, the bookmarks say which ones are dealt with.
+  const isMomentDone = (trackIds: number[], { startSeconds, endSeconds }: FoundBuild): boolean =>
+    trackIds.every((id) => {
+      if (!tagged.moment.has(id)) return false
+      const starts = bookmarkedStarts.get(id)
+      return !starts || starts.some((s) => s > startSeconds - SAME_BUILD_SECONDS && s < endSeconds)
+    })
+
   const songs = [...byHash.values()]
   const results: BuildUpResult[] = []
   let checked = 0
@@ -89,8 +104,8 @@ async function scanForBuildUps(onProgress: (done: number, total: number) => void
       for (const copy of copies) updateTrackDuration(copy.id, duration)
     }
     checked++
-    const { slow, moment } = findBuildUps(peaks, duration)
-    if (!slow && !moment) return
+    const { slow, moments } = findBuildUps(peaks, duration)
+    if (!slow && moments.length === 0) return
     const trackIds = copies.map((c) => c.id)
     results.push({
       trackIds,
@@ -99,9 +114,8 @@ async function scanForBuildUps(onProgress: (done: number, total: number) => void
       durationSeconds: duration,
       curve: toCurve(peaks, duration),
       slow: slow && strip(slow),
-      moment: moment && strip(moment),
-      hasSlowTag: trackIds.every((id) => tagged.slow.has(id)),
-      hasMomentTag: trackIds.every((id) => tagged.moment.has(id))
+      moments: moments.map((m) => ({ ...strip(m), intro: m.intro, done: isMomentDone(trackIds, m) })),
+      hasSlowTag: trackIds.every((id) => tagged.slow.has(id))
     })
   }
 

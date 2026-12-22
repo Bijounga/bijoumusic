@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { BuildUpApplyItem, BuildUpKind, BuildUpResult, BuildUpScan, BuildUpSpan } from '@shared/types'
 import { usePlaybackStore } from '../../state/playbackStore'
 import { useLibraryStore } from '../../state/libraryStore'
@@ -9,14 +9,43 @@ import styles from './BuildUpsModal.module.css'
 
 const KINDS: { kind: BuildUpKind; label: string; hint: string }[] = [
   { kind: 'slow', label: 'Slow Build', hint: 'The whole song grows, from small to big.' },
-  { kind: 'moment', label: 'Build Moment', hint: 'A climb into something big, somewhere in the song.' }
+  { kind: 'moment', label: 'Build Moment', hint: 'A climb into something big. A song can have several.' }
 ]
 
 const LEAD_IN_SECONDS = 2
 
-const spanOf = (r: BuildUpResult, kind: BuildUpKind): BuildUpSpan | null => (kind === 'slow' ? r.slow : r.moment)
-const isTagged = (r: BuildUpResult, kind: BuildUpKind): boolean => (kind === 'slow' ? r.hasSlowTag : r.hasMomentTag)
-const keyOf = (r: BuildUpResult, kind: BuildUpKind): string => `${kind}:${r.trackIds[0]}`
+/** One line in the window: one build in one song. */
+interface Find {
+  key: string
+  kind: BuildUpKind
+  song: BuildUpResult
+  span: BuildUpSpan
+  /** Dealt with on an earlier run. */
+  done: boolean
+  group: string | null
+}
+
+const LATER = 'Later in the song'
+const INTRO = 'At the start of the song'
+
+function toFinds(results: BuildUpResult[]): Record<BuildUpKind, Find[]> {
+  const slow: Find[] = []
+  const moment: Find[] = []
+  for (const song of results) {
+    const id = song.trackIds[0]
+    if (song.slow) slow.push({ key: `slow:${id}`, kind: 'slow', song, span: song.slow, done: song.hasSlowTag, group: null })
+    for (const m of song.moments) {
+      const key = `moment:${id}:${m.startSeconds}`
+      moment.push({ key, kind: 'moment', song, span: m, done: m.done, group: m.intro ? INTRO : LATER })
+    }
+  }
+  // Later builds before intros, then the clearest first.
+  const order = (a: Find, b: Find): number =>
+    Number(a.group === INTRO) - Number(b.group === INTRO) ||
+    Number(b.span.confident) - Number(a.span.confident) ||
+    b.span.score - a.span.score
+  return { slow: slow.sort(order), moment: moment.sort(order) }
+}
 
 /** The song's loudness as a small filled shape, with the build picked out. Click to play from there. */
 function LoudnessShape({
@@ -59,6 +88,8 @@ function BuildUpsModal({ onClose }: { onClose: () => void }): React.JSX.Element 
   const [addBookmarks, setAddBookmarks] = useState(true)
   const [applying, setApplying] = useState(false)
   const [doneNote, setDoneNote] = useState<string | null>(null)
+  // Which line is playing: the same song can be listed once per build.
+  const [playingKey, setPlayingKey] = useState<string | null>(null)
 
   const currentTrackId = usePlaybackStore((s) => s.currentTrack?.id ?? null)
   const isPlaying = usePlaybackStore((s) => s.isPlaying)
@@ -71,11 +102,8 @@ function BuildUpsModal({ onClose }: { onClose: () => void }): React.JSX.Element 
       .then((found) => {
         if (cancelled) return
         setScan(found)
-        const sure = new Set<string>()
-        for (const r of found.results) {
-          for (const { kind: k } of KINDS) if (spanOf(r, k)?.confident && !isTagged(r, k)) sure.add(keyOf(r, k))
-        }
-        setTicked(sure)
+        const { slow, moment } = toFinds(found.results)
+        setTicked(new Set([...slow, ...moment].filter((f) => f.span.confident && !f.done).map((f) => f.key)))
       })
       .catch((err) => !cancelled && setError(err instanceof Error ? err.message : String(err)))
     return () => {
@@ -92,28 +120,17 @@ function BuildUpsModal({ onClose }: { onClose: () => void }): React.JSX.Element 
     return () => document.removeEventListener('keydown', handleEscape)
   }, [onClose])
 
-  const byKind = useMemo(() => {
-    const lists: Record<BuildUpKind, BuildUpResult[]> = { slow: [], moment: [] }
-    for (const { kind: k } of KINDS) {
-      lists[k] = (scan?.results ?? [])
-        .filter((r) => spanOf(r, k) !== null)
-        .sort((a, b) => {
-          const x = spanOf(a, k)!
-          const y = spanOf(b, k)!
-          return Number(y.confident) - Number(x.confident) || y.score - x.score
-        })
-    }
-    return lists
-  }, [scan])
-
+  const byKind = useMemo(() => toFinds(scan?.results ?? []), [scan])
   const list = byKind[kind]
-  const untagged = list.filter((r) => !isTagged(r, kind))
+  const chosen = [...byKind.slow, ...byKind.moment].filter((f) => ticked.has(f.key) && !f.done)
+  const chosenSongs = new Set(chosen.map((f) => f.song.trackIds[0])).size
 
   function setAll(which: 'all' | 'sure' | 'none'): void {
     const next = new Set(ticked)
-    for (const r of untagged) {
-      if (which === 'all' || (which === 'sure' && spanOf(r, kind)!.confident)) next.add(keyOf(r, kind))
-      else next.delete(keyOf(r, kind))
+    for (const f of list) {
+      if (f.done) continue
+      if (which === 'all' || (which === 'sure' && f.span.confident)) next.add(f.key)
+      else next.delete(f.key)
     }
     setTicked(next)
   }
@@ -124,9 +141,10 @@ function BuildUpsModal({ onClose }: { onClose: () => void }): React.JSX.Element 
     setTicked(next)
   }
 
-  function playFrom(r: BuildUpResult, seconds: number): void {
-    const track = useLibraryStore.getState().tracks.find((t) => t.id === r.trackIds[0])
+  function playFrom(find: Find, seconds: number): void {
+    const track = useLibraryStore.getState().tracks.find((t) => t.id === find.song.trackIds[0])
     if (!track) return
+    setPlayingKey(find.key)
     const player = usePlaybackStore.getState()
     if (player.currentTrack?.id !== track.id) player.playTrack(track)
     else if (!player.isPlaying) player.togglePlayPause()
@@ -134,21 +152,17 @@ function BuildUpsModal({ onClose }: { onClose: () => void }): React.JSX.Element 
   }
 
   async function apply(): Promise<void> {
-    const items: BuildUpApplyItem[] = []
-    for (const r of scan?.results ?? []) {
-      for (const { kind: k } of KINDS) {
-        const span = spanOf(r, k)
-        if (!span || isTagged(r, k) || !ticked.has(keyOf(r, k))) continue
-        const bookmark = k === 'moment' && addBookmarks ? { startSeconds: span.startSeconds, endSeconds: span.endSeconds } : null
-        items.push({ trackIds: r.trackIds, kind: k, bookmark })
-      }
-    }
+    const items: BuildUpApplyItem[] = chosen.map(({ kind: k, song, span }) => ({
+      trackIds: song.trackIds,
+      kind: k,
+      bookmark: k === 'moment' && addBookmarks ? { startSeconds: span.startSeconds, endSeconds: span.endSeconds } : null
+    }))
     setApplying(true)
     try {
       await window.api.applyBuildUps(items)
       await Promise.all([useTagStore.getState().loadAll(), useBookmarkStore.getState().loadAll()])
-      const count = (k: BuildUpKind): number => items.filter((i) => i.kind === k).length
-      setDoneNote(`Tagged ${count('slow')} as Slow Build and ${count('moment')} as Build Moment.`)
+      const songs = (k: BuildUpKind): number => new Set(items.filter((i) => i.kind === k).map((i) => i.trackIds[0])).size
+      setDoneNote(`Tagged ${songs('slow')} songs as Slow Build and ${songs('moment')} as Build Moment.`)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -212,13 +226,17 @@ function BuildUpsModal({ onClose }: { onClose: () => void }): React.JSX.Element 
 
             <div className={styles.list}>
               {list.length === 0 && <p className={styles.note}>None found.</p>}
-              {list.map((r) => {
-                const span = spanOf(r, kind)!
-                const key = keyOf(r, kind)
-                const tagged = isTagged(r, kind)
-                const playing = isPlaying && currentTrackId !== null && r.trackIds.includes(currentTrackId)
+              {list.map((find, i) => {
+                const { key, song: r, span, done: tagged, group } = find
+                const playing = isPlaying && playingKey === key && currentTrackId !== null && r.trackIds.includes(currentTrackId)
                 return (
-                  <div key={key} className={styles.row}>
+                  <Fragment key={key}>
+                  {group !== null && group !== list[i - 1]?.group && (
+                    <div className={styles.group}>
+                      {group} ({list.filter((f) => f.group === group).length})
+                    </div>
+                  )}
+                  <div className={styles.row}>
                     <input
                       type="checkbox"
                       checked={tagged || ticked.has(key)}
@@ -233,7 +251,7 @@ function BuildUpsModal({ onClose }: { onClose: () => void }): React.JSX.Element 
                       onClick={() =>
                         playing
                           ? usePlaybackStore.getState().togglePlayPause()
-                          : playFrom(r, Math.max(0, span.startSeconds - LEAD_IN_SECONDS))
+                          : playFrom(find, Math.max(0, span.startSeconds - LEAD_IN_SECONDS))
                       }
                     >
                       {playing ? '❚❚' : '▶'}
@@ -247,11 +265,12 @@ function BuildUpsModal({ onClose }: { onClose: () => void }): React.JSX.Element 
                         {tagged && ' · already tagged'}
                       </span>
                     </div>
-                    <LoudnessShape result={r} span={span} onPlayFrom={(seconds) => playFrom(r, seconds)} />
+                    <LoudnessShape result={r} span={span} onPlayFrom={(seconds) => playFrom(find, seconds)} />
                     <span className={styles.times}>
                       {formatDuration(span.startSeconds)} → {formatDuration(span.endSeconds)}
                     </span>
                   </div>
+                  </Fragment>
                 )
               })}
             </div>
@@ -268,8 +287,8 @@ function BuildUpsModal({ onClose }: { onClose: () => void }): React.JSX.Element 
                     ` ${scan.noWaveform.toLocaleString()} don't have a waveform yet, so they weren't. Try again later to include them.`}
                 </p>
               </div>
-              <button className={styles.applyBtn} disabled={ticked.size === 0 || applying} onClick={() => void apply()}>
-                {applying ? 'Tagging…' : `Add ${ticked.size} tag${ticked.size === 1 ? '' : 's'}`}
+              <button className={styles.applyBtn} disabled={chosen.length === 0 || applying} onClick={() => void apply()}>
+                {applying ? 'Tagging…' : `Tag ${chosenSongs} song${chosenSongs === 1 ? '' : 's'}`}
               </button>
             </div>
           </>

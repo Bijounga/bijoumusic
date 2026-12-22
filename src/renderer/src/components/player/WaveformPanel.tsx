@@ -7,6 +7,8 @@ import { useTrackTagColors } from '../../hooks/useTrackTagColors'
 import { waveformFillStyle } from '../../lib/tagColors'
 import { useWaveformIntensityStore } from '../../state/waveformIntensityStore'
 import { useThemeStore } from '../../state/themeStore'
+import { useBookmarkStore } from '../../state/bookmarkStore'
+import type { TrackBookmark } from '@shared/types'
 import { audioEngine } from '../../audio/AudioEngine'
 import { startVisualLoop } from '../../lib/visualLoop'
 import { formatDuration } from '../../lib/format'
@@ -103,6 +105,8 @@ function drawWaveform(
   if (glossy) applyGloss(ctx, widthPx, heightPx)
 }
 
+const NO_BOOKMARKS: TrackBookmark[] = []
+
 function WaveformPanel(): React.JSX.Element {
   const currentTrack = usePlaybackStore((s) => s.currentTrack)
   const isPlaying = usePlaybackStore((s) => s.isPlaying)
@@ -113,6 +117,7 @@ function WaveformPanel(): React.JSX.Element {
   const tagIntensity = useWaveformIntensityStore((s) => s.intensity)
   const setTagIntensity = useWaveformIntensityStore((s) => s.setIntensity)
   const theme = useThemeStore((s) => s.theme)
+  const bookmarks = useBookmarkStore((s) => (currentTrack ? s.bookmarksByTrack.get(currentTrack.id) : undefined)) ?? NO_BOOKMARKS
 
   const containerRef = useRef<HTMLDivElement>(null)
   const dimCanvasRef = useRef<HTMLCanvasElement>(null)
@@ -372,6 +377,13 @@ function WaveformPanel(): React.JSX.Element {
       <div ref={progressWrapRef} className={styles.progressWrap}>
         <canvas ref={brightCanvasRef} className={styles.canvasLayer} />
       </div>
+      {bookmarks.length > 0 &&
+        duration > 0 &&
+        bookmarks.map((b) => (
+          <div key={b.id} className={styles.bookmark} style={{ left: `${Math.min(100, (b.positionSeconds / duration) * 100)}%` }}>
+            {b.label && <span className={styles.bookmarkLabel}>{b.label}</span>}
+          </div>
+        ))}
       <div
         ref={rangeOverlayRef}
         className={`${styles.rangeOverlay} ${isDrawingDrag ? styles.rangeOverlayDrawing : ''}`}

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useRatingStore } from '../../state/ratingStore'
 import { useFilterStore } from '../../state/filterStore'
 import { FAVORITE_LEVELS } from '../../lib/ratings'
+import { useShownTrackIds } from '../../state/useShownTrackIds'
 import styles from './RatingSidebarSections.module.css'
 
 function FavoritesSidebarSection(): React.JSX.Element {
@@ -9,14 +10,16 @@ function FavoritesSidebarSection(): React.JSX.Element {
   const selectedFavoriteLevel = useFilterStore((s) => s.selectedFavoriteLevel)
   const toggleFavoriteLevel = useFilterStore((s) => s.toggleFavoriteLevel)
 
+  const shownIds = useShownTrackIds()
+
   const counts = useMemo(() => {
     const map = new Map<number, number>()
-    for (const rating of ratings.values()) {
-      if (rating.favoriteLevel === null) continue
+    for (const [trackId, rating] of ratings) {
+      if (rating.favoriteLevel === null || !shownIds.has(trackId)) continue
       map.set(rating.favoriteLevel, (map.get(rating.favoriteLevel) ?? 0) + 1)
     }
     return map
-  }, [ratings])
+  }, [ratings, shownIds])
 
   return (
     <div>

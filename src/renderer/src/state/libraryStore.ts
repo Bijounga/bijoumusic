@@ -1,10 +1,12 @@
 import { create } from 'zustand'
-import type { Track, LibraryRoot, ScanProgressPayload, ScanResult } from '@shared/types'
+import type { DisabledFolder, Track, LibraryRoot, ScanProgressPayload, ScanResult } from '@shared/types'
 import { useTagStore } from './tagStore'
 
 interface LibraryState {
   tracks: Track[]
   libraryRoots: LibraryRoot[]
+  /** Folders turned off by the user; their songs aren't in `tracks`. */
+  disabledFolders: DisabledFolder[]
   isLoadingInitial: boolean
   isScanning: boolean
   scanProgress: ScanProgressPayload | null
@@ -19,6 +21,8 @@ interface LibraryState {
   rescan: (rootPath: string) => Promise<void>
   rescanAll: () => Promise<void>
   rescanFolder: (libraryRootId: number, relativePath: string) => Promise<void>
+  /** Turns a folder off (hidden, not scanned, nothing deleted) or back on. */
+  setFolderDisabled: (libraryRootId: number, relativePath: string, disabled: boolean) => Promise<void>
   setTrackDuration: (trackId: number, durationSeconds: number) => void
   setTrackLoudness: (trackId: number, loudnessRms: number) => void
   setTrackBpm: (trackId: number, bpm: number) => void
@@ -27,6 +31,15 @@ interface LibraryState {
 }
 
 let unsubscribeProgress: (() => void) | null = null
+
+async function fetchLibrary(): Promise<Pick<LibraryState, 'tracks' | 'libraryRoots' | 'disabledFolders'>> {
+  const [tracks, libraryRoots, disabledFolders] = await Promise.all([
+    window.api.listTracks(),
+    window.api.listLibraryRoots(),
+    window.api.listDisabledFolders()
+  ])
+  return { tracks, libraryRoots, disabledFolders }
+}
 
 // Shared by rescan (whole root) and rescanFolder (one subfolder) — both go
 // through the same progress-subscription/refresh/tag-import-note/error
@@ -44,8 +57,7 @@ async function runScan(
 
   try {
     const scanResult = await performScan()
-    const [tracks, libraryRoots] = await Promise.all([window.api.listTracks(), window.api.listLibraryRoots()])
-    set({ tracks, libraryRoots })
+    set(await fetchLibrary())
 
     if (scanResult.externalTagsApplied > 0) {
       // The scan just wrote new tags/groups/track_tags rows directly via a
@@ -72,6 +84,7 @@ async function runScan(
 export const useLibraryStore = create<LibraryState>((set, get) => ({
   tracks: [],
   libraryRoots: [],
+  disabledFolders: [],
   isLoadingInitial: true,
   isScanning: false,
   scanProgress: null,
@@ -91,8 +104,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   // surfaces it instead.
   loadInitial: async () => {
     try {
-      const [tracks, libraryRoots] = await Promise.all([window.api.listTracks(), window.api.listLibraryRoots()])
-      set({ tracks, libraryRoots, loadError: null })
+      set({ ...(await fetchLibrary()), loadError: null })
     } catch (err) {
       set({ loadError: err instanceof Error ? err.message : String(err) })
     } finally {
@@ -118,6 +130,13 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
   rescanFolder: async (libraryRootId: number, relativePath: string) => {
     await runScan(set, get, () => window.api.scanFolder(libraryRootId, relativePath))
+  },
+
+  setFolderDisabled: async (libraryRootId: number, relativePath: string, disabled: boolean) => {
+    await window.api.setFolderDisabled(libraryRootId, relativePath, disabled)
+    set(await fetchLibrary())
+    // Catch up on whatever changed on disk while it was off.
+    if (!disabled) await get().rescanFolder(libraryRootId, relativePath)
   },
 
   // Called once a track's real duration is known (from waveform decoding) — patches

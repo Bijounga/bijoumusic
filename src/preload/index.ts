@@ -4,6 +4,9 @@ import { IpcChannels } from '@shared/ipcChannels'
 import type {
   Track,
   LibraryRoot,
+  DisabledFolder,
+  BuildUpScan,
+  BuildUpApplyItem,
   ScanResult,
   ScanProgressPayload,
   TagGroup,
@@ -44,6 +47,16 @@ const api = {
     ipcRenderer.invoke(IpcChannels.scanFolder, libraryRootId, relativePath),
   listTracks: (): Promise<Track[]> => ipcRenderer.invoke(IpcChannels.listTracks),
   listLibraryRoots: (): Promise<LibraryRoot[]> => ipcRenderer.invoke(IpcChannels.listLibraryRoots),
+  listDisabledFolders: (): Promise<DisabledFolder[]> => ipcRenderer.invoke(IpcChannels.listDisabledFolders),
+  setFolderDisabled: (libraryRootId: number, relativePath: string, disabled: boolean): Promise<void> =>
+    ipcRenderer.invoke(IpcChannels.setFolderDisabled, libraryRootId, relativePath, disabled),
+  findBuildUps: (): Promise<BuildUpScan> => ipcRenderer.invoke(IpcChannels.findBuildUps),
+  onBuildUpsProgress: (callback: (done: number, total: number) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, done: number, total: number): void => callback(done, total)
+    ipcRenderer.on(IpcChannels.buildUpsProgress, listener)
+    return () => ipcRenderer.removeListener(IpcChannels.buildUpsProgress, listener)
+  },
+  applyBuildUps: (items: BuildUpApplyItem[]): Promise<void> => ipcRenderer.invoke(IpcChannels.applyBuildUps, items),
   onScanProgress: (callback: (progress: ScanProgressPayload) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, progress: ScanProgressPayload): void => callback(progress)
     ipcRenderer.on(IpcChannels.scanProgress, listener)

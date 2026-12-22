@@ -16,6 +16,10 @@
 
   /* Corner radius of the four big layout panes — square, except in the Liquid Glass themes. */
   --pane-radius: 0px;
+
+  /* Fill of a dialog. The glass themes swap in a nearly solid one: their --surface-1 is
+     a see-through tint, which is fine on a pane but not over the whole window. */
+  --modal-bg: var(--surface-1);
 }
 
 * {

@@ -76,7 +76,7 @@ export interface ExternalTagImportResult {
   tagsCreated: number
 }
 
-async function findSidecarFolders(dir: string, out: string[] = []): Promise<string[]> {
+async function findSidecarFolders(dir: string, isOff: (dir: string) => boolean, out: string[] = []): Promise<string[]> {
   let entries
   try {
     entries = await readdir(dir, { withFileTypes: true })
@@ -88,8 +88,8 @@ async function findSidecarFolders(dir: string, out: string[] = []): Promise<stri
     const full = join(dir, entry.name)
     if (entry.name === SIDECAR_FOLDER_NAME) {
       out.push(full)
-    } else {
-      await findSidecarFolders(full, out)
+    } else if (!isOff(full)) {
+      await findSidecarFolders(full, isOff, out)
     }
   }
   return out
@@ -133,11 +133,15 @@ function resolveGroupIdForNewTag(tagNameLower: string): number | null {
  *  create orphaned track_tags rows. A sidecar for a file BijouMusic hasn't seen
  *  yet (e.g. tagged before ever being scanned here) is simply skipped; it's
  *  picked up automatically on the next scan once the track itself exists. */
-export async function importExternalTags(rootPath: string): Promise<ExternalTagImportResult> {
+export async function importExternalTags(
+  rootPath: string,
+  /** Folders to leave alone (the ones the user has turned off). */
+  isOff: (dir: string) => boolean = () => false
+): Promise<ExternalTagImportResult> {
   groupIdByLowercaseName = null
   const result: ExternalTagImportResult = { filesRead: 0, tracksTagged: 0, tagAssignmentsAdded: 0, tagsCreated: 0 }
 
-  const sidecarFolders = await findSidecarFolders(rootPath)
+  const sidecarFolders = await findSidecarFolders(rootPath, isOff)
 
   for (const sidecarFolder of sidecarFolders) {
     const parentDir = dirname(sidecarFolder)

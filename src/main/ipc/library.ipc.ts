@@ -1,7 +1,8 @@
 import { ipcMain, dialog, shell, nativeImage, BrowserWindow } from 'electron'
 import { basename } from 'path'
 import { IpcChannels } from '@shared/ipcChannels'
-import type { Track, LibraryRoot, ScanResult } from '@shared/types'
+import type { DisabledFolder, Track, LibraryRoot, ScanResult } from '@shared/types'
+import { disabledFolderCheck, listDisabledFolders, setFolderDisabled } from '../disabledFolders'
 import { listLibraryRoots, getOrCreateLibraryRoot } from '../db/repositories/libraryRootsRepo'
 import {
   listTracks,
@@ -65,8 +66,20 @@ export function registerLibraryIpc(): void {
   })
 
   ipcMain.handle(IpcChannels.listTracks, (): Track[] => {
-    return listTracks().map(toTrack)
+    const isOff = disabledFolderCheck()
+    return listTracks()
+      .filter((row) => !isOff(row.library_root_id, row.folder_path))
+      .map(toTrack)
   })
+
+  ipcMain.handle(IpcChannels.listDisabledFolders, (): DisabledFolder[] => listDisabledFolders())
+
+  ipcMain.handle(
+    IpcChannels.setFolderDisabled,
+    (_event, libraryRootId: number, relativePath: string, disabled: boolean): void => {
+      setFolderDisabled(libraryRootId, relativePath, disabled)
+    }
+  )
 
   ipcMain.handle(IpcChannels.showInExplorer, (_event, filePath: string): void => {
     shell.showItemInFolder(filePath)
@@ -88,7 +101,11 @@ export function registerLibraryIpc(): void {
   )
 
   ipcMain.handle(IpcChannels.listDuplicateGroups, (): Track[][] => {
-    return findDuplicateGroups().map((group) => group.map(toTrack))
+    const isOff = disabledFolderCheck()
+    return findDuplicateGroups()
+      .map((group) => group.filter((row) => !isOff(row.library_root_id, row.folder_path)))
+      .filter((group) => group.length > 1)
+      .map((group) => group.map(toTrack))
   })
 
   // Moves the file to the Recycle Bin rather than deleting it outright — reversible

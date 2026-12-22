@@ -1,4 +1,4 @@
-import type { Track, LibraryRoot } from '@shared/types'
+import type { DisabledFolder, Track, LibraryRoot } from '@shared/types'
 
 export interface FolderNode {
   name: string
@@ -9,6 +9,8 @@ export interface FolderNode {
   relativePath: string
   count: number
   children: FolderNode[]
+  /** Turned off by the user: shown so it can be turned back on. `count` is the hidden songs. */
+  isOff?: boolean
   /** Set only by filterFolderTree: this node doesn't match the query itself, but a
    *  descendant does, so it must render expanded for the match to be reachable. */
   forceExpanded?: boolean
@@ -25,7 +27,11 @@ function splitSegments(folderPath: string): string[] {
  * root's — each root is its own collapsible tree, and filtering stays scoped to the
  * right root even if two roots happen to share a subfolder name.
  */
-export function buildFolderTree(tracks: Track[], libraryRoots: LibraryRoot[]): FolderNode[] {
+export function buildFolderTree(
+  tracks: Track[],
+  libraryRoots: LibraryRoot[],
+  disabledFolders: DisabledFolder[] = []
+): FolderNode[] {
   const rootNodes = new Map<number, FolderNode>()
   for (const root of libraryRoots) {
     rootNodes.set(root.id, {
@@ -38,21 +44,18 @@ export function buildFolderTree(tracks: Track[], libraryRoots: LibraryRoot[]): F
     })
   }
 
-  for (const track of tracks) {
-    const rootNode = rootNodes.get(track.libraryRootId)
-    if (!rootNode) continue
-
-    const segments = splitSegments(track.folderPath)
+  /** The node for a folder, made along with any parents it doesn't have yet. */
+  function nodeAt(rootNode: FolderNode, folderPath: string): FolderNode {
     let node = rootNode
     let relSoFar = ''
-    for (const segment of segments) {
+    for (const segment of splitSegments(folderPath)) {
       relSoFar = relSoFar ? `${relSoFar}\\${segment}` : segment
       let child = node.children.find((c) => c.name === segment)
       if (!child) {
         child = {
           name: segment,
-          path: `${track.libraryRootId}::${relSoFar}`,
-          libraryRootId: track.libraryRootId,
+          path: `${rootNode.libraryRootId}::${relSoFar}`,
+          libraryRootId: rootNode.libraryRootId,
           relativePath: relSoFar,
           count: 0,
           children: []
@@ -61,12 +64,40 @@ export function buildFolderTree(tracks: Track[], libraryRoots: LibraryRoot[]): F
       }
       node = child
     }
-    node.count++
+    return node
+  }
+
+  for (const track of tracks) {
+    const rootNode = rootNodes.get(track.libraryRootId)
+    if (rootNode) nodeAt(rootNode, track.folderPath).count++
+  }
+
+  // Outermost first, so a folder inside one that's off isn't listed separately.
+  const outermostFirst = [...disabledFolders].sort((a, b) => a.relativePath.length - b.relativePath.length)
+  for (const folder of outermostFirst) {
+    const rootNode = rootNodes.get(folder.libraryRootId)
+    if (!rootNode) continue
+    const parts = splitSegments(folder.relativePath)
+    const insideAnother = outermostFirst.some((other) => {
+      const otherParts = splitSegments(other.relativePath)
+      return (
+        other.libraryRootId === folder.libraryRootId &&
+        otherParts.length < parts.length &&
+        otherParts.every((part, i) => part === parts[i])
+      )
+    })
+    if (insideAnother) continue
+    const node = nodeAt(rootNode, folder.relativePath)
+    node.isOff = true
+    node.count = folder.songCount
+    node.children = []
   }
 
   function finalize(node: FolderNode): number {
     node.children.sort((a, b) => a.name.localeCompare(b.name))
     const childSum = node.children.reduce((sum, c) => sum + finalize(c), 0)
+    // A turned-off folder shows its own number but isn't part of its parents' totals.
+    if (node.isOff) return 0
     node.count += childSum
     return node.count
   }
@@ -113,6 +144,7 @@ export interface FlatFolderOption {
 export function flattenFolderTree(nodes: FolderNode[]): FlatFolderOption[] {
   const out: FlatFolderOption[] = []
   function walk(node: FolderNode, labelPrefix: string): void {
+    if (node.isOff) return
     const label = labelPrefix ? `${labelPrefix}\\${node.name}` : node.name
     out.push({ libraryRootId: node.libraryRootId, relativePath: node.relativePath, label })
     for (const child of node.children) walk(child, label)

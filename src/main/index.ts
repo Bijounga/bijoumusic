@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { IpcChannels } from '@shared/ipcChannels'
 import { initDatabase, closeDatabase, refreshDatabaseConnection } from './db/database'
 import { registerLibraryIpc } from './ipc/library.ipc'
+import { registerBuildUpsIpc } from './ipc/buildUps.ipc'
 import { registerPlaybackIpc } from './ipc/playback.ipc'
 import { registerWaveformIpc } from './ipc/waveform.ipc'
 import { registerTagsIpc } from './ipc/tags.ipc'
@@ -155,6 +156,7 @@ if (gotSingleInstanceLock) {
     })
 
     registerLibraryIpc()
+    registerBuildUpsIpc()
     registerPlaybackIpc()
     registerWaveformIpc()
     registerTagsIpc()

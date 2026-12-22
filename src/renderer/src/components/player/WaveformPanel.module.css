@@ -63,6 +63,29 @@
   cursor: crosshair;
 }
 
+/* A bookmark: a thin line with its label at the foot, under the playhead. */
+.bookmark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--screen-accent-strong);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.bookmarkLabel {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.6);
+  color: #ffffff;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .rangeOverlay {
   position: absolute;
   top: 0;

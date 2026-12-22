@@ -52,6 +52,7 @@ html[data-theme='liquid-glass'] {
   --surface-1: rgb(255 255 255 / 0.22);
   --surface-2: rgb(255 255 255 / 0.88);
   --surface-3: var(--lg-select-strong);
+  --modal-bg: rgb(244 246 249 / 0.97);
   --border-subtle: var(--lg-sep);
 
   --text-primary: #1d1d1f;

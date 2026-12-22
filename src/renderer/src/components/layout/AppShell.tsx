@@ -36,6 +36,7 @@ import EnergySidebarSection from '../favorites/EnergySidebarSection'
 import ProjectsSidebarSection from '../projects/ProjectsSidebarSection'
 import KeybindsSection from './KeybindsSection'
 import DownloadModal from '../download/DownloadModal'
+import BuildUpsModal from '../tags/BuildUpsModal'
 import ReactiveVisualizer from '../player/ReactiveVisualizer'
 import AudioAnalyzerPanels from '../player/AudioAnalyzerPanels'
 import SidebarSection from './SidebarSection'
@@ -77,6 +78,7 @@ function AppShell(): React.JSX.Element {
   const [collapseSignal, setCollapseSignal] = useState(0)
   const [folderSearchQuery, setFolderSearchQuery] = useState('')
   const [showDownloadModal, setShowDownloadModal] = useState(false)
+  const [showBuildUps, setShowBuildUps] = useState(false)
   const openDownloadModalSignal = useUiSignalStore((s) => s.openDownloadModalSignal)
 
   useEffect(() => {
@@ -133,7 +135,11 @@ function AppShell(): React.JSX.Element {
   const visibleTracks = useVisibleTracks()
   useKeyboardShortcuts(visibleTracks)
 
-  const folderTree = useMemo(() => buildFolderTree(tracks, libraryRoots), [tracks, libraryRoots])
+  const disabledFolders = useLibraryStore((s) => s.disabledFolders)
+  const folderTree = useMemo(
+    () => buildFolderTree(tracks, libraryRoots, disabledFolders),
+    [tracks, libraryRoots, disabledFolders]
+  )
   const filteredFolderTree = useMemo(
     () => filterFolderTree(folderTree, folderSearchQuery),
     [folderTree, folderSearchQuery]
@@ -242,7 +248,20 @@ function AppShell(): React.JSX.Element {
           <EnergySidebarSection />
         </SidebarSection>
 
-        <SidebarSection title="Tags" accentColor="var(--section-tags)" storageKey="tags">
+        <SidebarSection
+          title="Tags"
+          accentColor="var(--section-tags)"
+          storageKey="tags"
+          extra={
+            <button
+              className={styles.textButton}
+              title="Finds songs that build up and lets you tag them"
+              onClick={() => setShowBuildUps(true)}
+            >
+              Find builds…
+            </button>
+          }
+        >
           <TagSidebarSection />
         </SidebarSection>
 
@@ -370,7 +389,11 @@ function AppShell(): React.JSX.Element {
         ) : loadError ? (
           <div className={styles.emptyHint}>Couldn't load your library — see the error above</div>
         ) : tracks.length === 0 && !isScanning ? (
-          <div className={styles.emptyHint}>No library scanned yet — click “+ Add” to pick a folder</div>
+          <div className={styles.emptyHint}>
+            {disabledFolders.length > 0
+              ? 'Every folder with songs is turned off — turn one on in the sidebar'
+              : 'No library scanned yet — click “+ Add” to pick a folder'}
+          </div>
         ) : (
           <TrackList
             tracks={visibleTracks}
@@ -392,6 +415,7 @@ function AppShell(): React.JSX.Element {
         </div>
       </footer>
 
+      {showBuildUps && <BuildUpsModal onClose={() => setShowBuildUps(false)} />}
       {showDownloadModal && (
         <DownloadModal folderTree={folderTree} onClose={() => setShowDownloadModal(false)} />
       )}

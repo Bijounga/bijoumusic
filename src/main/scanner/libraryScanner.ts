@@ -14,6 +14,7 @@ import {
   type NewTrack
 } from '../db/repositories/tracksRepo'
 import { importExternalTags } from './externalTagsImporter'
+import { disabledFolderCheck, trackIdsInDisabledFolders } from '../disabledFolders'
 
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg'])
 
@@ -32,12 +33,12 @@ async function pathExists(filePath: string): Promise<boolean> {
   }
 }
 
-async function walk(dir: string, out: string[] = []): Promise<string[]> {
+async function walk(dir: string, isOff: (dir: string) => boolean, out: string[] = []): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true })
   for (const entry of entries) {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
-      await walk(full, out)
+      if (!isOff(full)) await walk(full, isOff, out)
     } else if (AUDIO_EXTENSIONS.has(extname(entry.name).toLowerCase())) {
       out.push(full)
     }
@@ -216,20 +217,42 @@ function countMissing(libraryRootId: number): number {
   return row.c
 }
 
+/** Says whether a folder (by its full path) has been turned off by the user. */
+function folderOffCheck(libraryRootId: number, rootPath: string): (dir: string) => boolean {
+  const isOff = disabledFolderCheck()
+  return (dir) => isOff(libraryRootId, relative(rootPath, dir))
+}
+
+/** What scanning a turned-off folder comes to: nothing looked at, nothing changed. */
+const NOTHING_SCANNED: ScanOutcome = {
+  added: 0,
+  moved: 0,
+  updated: 0,
+  unchanged: 0,
+  missing: 0,
+  externalTagsApplied: 0,
+  externalTagsCreated: 0,
+  insertedTrackIds: []
+}
+
 export async function scanLibraryRoot(
   libraryRootId: number,
   rootPath: string,
   onProgress?: (progress: ScanProgress) => void
 ): Promise<ScanOutcome> {
-  const files = await walk(rootPath)
+  const isOff = folderOffCheck(libraryRootId, rootPath)
+  if (isOff(rootPath)) return NOTHING_SCANNED
+
+  const files = await walk(rootPath, isOff)
   const scanned = await scanFiles(files, rootPath, libraryRootId, onProgress)
   const { ids, insertedIds } = commitScannedFiles(scanned.pending)
-  markMissingExcept(libraryRootId, ids)
+  // Songs in turned-off folders weren't looked for, which is not the same as gone.
+  markMissingExcept(libraryRootId, [...ids, ...trackIdsInDisabledFolders(libraryRootId)])
 
   // After the track rows exist (inserts above are committed), so a track newly
   // added by this very scan can still pick up its sidecar tags in the same pass
   // rather than needing a second scan.
-  const externalTags = await importExternalTags(rootPath)
+  const externalTags = await importExternalTags(rootPath, isOff)
 
   return {
     added: scanned.added,
@@ -257,12 +280,15 @@ export async function scanFolder(
   if (!relativePath) return scanLibraryRoot(libraryRootId, rootPath, onProgress)
 
   const targetDir = join(rootPath, relativePath)
-  const files = await walk(targetDir)
+  const isOff = folderOffCheck(libraryRootId, rootPath)
+  if (isOff(targetDir)) return NOTHING_SCANNED
+
+  const files = await walk(targetDir, isOff)
   const scanned = await scanFiles(files, rootPath, libraryRootId, onProgress)
   const { ids, insertedIds } = commitScannedFiles(scanned.pending)
-  markMissingExceptInFolder(libraryRootId, relativePath, ids)
+  markMissingExceptInFolder(libraryRootId, relativePath, [...ids, ...trackIdsInDisabledFolders(libraryRootId)])
 
-  const externalTags = await importExternalTags(targetDir)
+  const externalTags = await importExternalTags(targetDir, isOff)
 
   return {
     added: scanned.added,

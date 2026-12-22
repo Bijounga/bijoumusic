@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Tag } from '@shared/types'
 import { useTagStore } from '../../state/tagStore'
 import { useFilterStore } from '../../state/filterStore'
+import { useShownTrackIds } from '../../state/useShownTrackIds'
 import RenameContextMenu from '../common/RenameContextMenu'
 import TagStorageInfoPopover from './TagStorageInfoPopover'
 import styles from './TagSidebarSection.module.css'
@@ -316,15 +317,18 @@ function TagSidebarSection(): React.JSX.Element {
   const [newGroupName, setNewGroupName] = useState('')
   const [query, setQuery] = useState('')
 
+  const shownIds = useShownTrackIds()
+
   const tagCounts = useMemo(() => {
     const counts = new Map<number, number>()
-    for (const tagIds of trackTags.values()) {
+    for (const [trackId, tagIds] of trackTags) {
+      if (!shownIds.has(trackId)) continue
       for (const tagId of tagIds) {
         counts.set(tagId, (counts.get(tagId) ?? 0) + 1)
       }
     }
     return counts
-  }, [trackTags])
+  }, [trackTags, shownIds])
 
   const tagsByGroup = useMemo(() => {
     const map = new Map<number, Tag[]>()

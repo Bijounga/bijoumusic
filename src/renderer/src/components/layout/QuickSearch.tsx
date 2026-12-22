@@ -99,7 +99,11 @@ function QuickSearch(): React.JSX.Element | null {
     requestAnimationFrame(() => inputRef.current?.focus())
   }, [open])
 
-  const allFolders = useMemo(() => (open ? flattenFolderTree(buildFolderTree(tracks, libraryRoots)) : []), [open, tracks, libraryRoots])
+  const disabledFolders = useLibraryStore((s) => s.disabledFolders)
+  const allFolders = useMemo(
+    () => (open ? flattenFolderTree(buildFolderTree(tracks, libraryRoots, disabledFolders)) : []),
+    [open, tracks, libraryRoots, disabledFolders]
+  )
 
   // The folder selected in the sidebar, if any (not in Recently Played etc.).
   const scope = !searchEverywhere && activeView === 'library' ? selectedFolder : null

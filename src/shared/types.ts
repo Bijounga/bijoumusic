@@ -220,6 +220,56 @@ export interface LibraryRoot {
   name: string
 }
 
+/** A folder the user has turned off: not scanned, and its songs hidden (never deleted). */
+export interface DisabledFolder {
+  libraryRootId: number
+  /** '' = the whole library folder. */
+  relativePath: string
+  /** How many songs are hidden because of it. */
+  songCount: number
+}
+
+/** 'slow' = the whole song grows; 'moment' = a climb into something big, somewhere in it. */
+export type BuildUpKind = 'slow' | 'moment'
+
+export interface BuildUpSpan {
+  startSeconds: number
+  /** Where the climb arrives. */
+  endSeconds: number
+  riseDb: number
+  /** Clear enough to suggest outright; the rest are offers. */
+  confident: boolean
+  score: number
+}
+
+export interface BuildUpResult {
+  /** Every copy of this song in the library (usually one). */
+  trackIds: number[]
+  filename: string
+  folderPath: string
+  durationSeconds: number
+  /** The song's loudness over time, 0-1, for a small picture of its shape. */
+  curve: number[]
+  slow: BuildUpSpan | null
+  moment: BuildUpSpan | null
+  hasSlowTag: boolean
+  hasMomentTag: boolean
+}
+
+export interface BuildUpScan {
+  results: BuildUpResult[]
+  /** Songs looked at, and songs left out because their waveform isn't made yet. */
+  checked: number
+  noWaveform: number
+}
+
+export interface BuildUpApplyItem {
+  trackIds: number[]
+  kind: BuildUpKind
+  /** Also bookmark where it starts and peaks. */
+  bookmark: { startSeconds: number; endSeconds: number } | null
+}
+
 export interface ScanResult {
   added: number
   moved: number

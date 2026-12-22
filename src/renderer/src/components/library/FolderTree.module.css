@@ -20,6 +20,29 @@
   font-weight: 600;
 }
 
+.rowOff {
+  cursor: default;
+  color: var(--text-disabled);
+}
+
+.rowOff:hover {
+  background: none;
+}
+
+.turnOn {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.turnOn:hover {
+  text-decoration: underline;
+}
+
 .chevron {
   width: 14px;
   flex-shrink: 0;

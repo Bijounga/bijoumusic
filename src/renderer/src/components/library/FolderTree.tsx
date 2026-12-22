@@ -17,6 +17,7 @@ function FolderRow({ node, depth }: { node: FolderNode; depth: number }): React.
   const selectedFolder = useFilterStore((s) => s.selectedFolder)
   const setSelectedFolder = useFilterStore((s) => s.setSelectedFolder)
   const rescanFolder = useLibraryStore((s) => s.rescanFolder)
+  const setFolderDisabled = useLibraryStore((s) => s.setFolderDisabled)
   const loadInitial = useLibraryStore((s) => s.loadInitial)
   const rescan = useLibraryStore((s) => s.rescan)
   const isActive =
@@ -37,6 +38,17 @@ function FolderRow({ node, depth }: { node: FolderNode; depth: number }): React.
 
   // Only a library's top folder can be re-pointed (depth 0 is a root).
   const isLibraryRoot = depth === 0 && node.relativePath === ''
+
+  async function turnOff(): Promise<void> {
+    // Don't leave the list pointed at a folder that's about to disappear from it.
+    const inside =
+      selectedFolder?.libraryRootId === node.libraryRootId &&
+      (node.relativePath === '' ||
+        selectedFolder.relativePath === node.relativePath ||
+        selectedFolder.relativePath.startsWith(node.relativePath + '\\'))
+    if (inside) setSelectedFolder(null)
+    await setFolderDisabled(node.libraryRootId, node.relativePath, true)
+  }
 
   async function moveLibraryFolder(): Promise<void> {
     const picked = await window.api.pickLibraryFolder()
@@ -72,6 +84,25 @@ function FolderRow({ node, depth }: { node: FolderNode; depth: number }): React.
     } catch (err) {
       alert(`Couldn't move the folder: ${err instanceof Error ? err.message : String(err)}`)
     }
+  }
+
+  if (node.isOff) {
+    return (
+      <div
+        className={`${styles.row} ${styles.rowOff}`}
+        style={{ paddingLeft: 8 + depth * 14 }}
+        title={`Turned off: ${node.count.toLocaleString()} songs are hidden and this folder isn't scanned. Their tags are kept.`}
+      >
+        <span className={styles.chevronPlaceholder} />
+        <span className={styles.folderIcon}>
+          <FolderIcon />
+        </span>
+        <span className={styles.name}>{node.name}</span>
+        <button className={styles.turnOn} onClick={() => void setFolderDisabled(node.libraryRootId, node.relativePath, false)}>
+          Turn on
+        </button>
+      </div>
+    )
   }
 
   return (
@@ -124,6 +155,16 @@ function FolderRow({ node, depth }: { node: FolderNode; depth: number }): React.
             }}
           >
             Rescan this folder
+          </div>
+          <div
+            className={styles.contextMenuItem}
+            title="Hides its songs and stops scanning it. Nothing is deleted, and you can turn it back on any time."
+            onClick={() => {
+              setContextMenu(null)
+              void turnOff()
+            }}
+          >
+            Turn off this folder
           </div>
           {isLibraryRoot && (
             <div

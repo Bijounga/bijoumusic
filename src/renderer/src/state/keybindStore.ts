@@ -16,6 +16,7 @@ export type CustomKeybindAction =
   | 'setPreviewEnd'
   | 'toggleDrawRange'
   | 'addToProject'
+  | 'toggleNowPlaying'
 
 export interface CustomKeybind {
   id: string

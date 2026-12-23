@@ -47,6 +47,7 @@ class AudioEngine {
   private endedListeners = new Set<EndedListener>()
   private currentTrackId: number | null = null
   private audioContext: AudioContext
+  private source: MediaElementAudioSourceNode
   private gainNode: GainNode
   private analyser: AnalyserNode
   private analyserData: Uint8Array<ArrayBuffer>
@@ -64,9 +65,9 @@ class AudioEngine {
     // <audio>.volume is left at 1 permanently — loudness is controlled entirely
     // through the gain node below so it can go past 100%.
     this.audioContext = new AudioContext()
-    const source = this.audioContext.createMediaElementSource(this.audio)
+    this.source = this.audioContext.createMediaElementSource(this.audio)
     this.gainNode = this.audioContext.createGain()
-    source.connect(this.gainNode)
+    this.source.connect(this.gainNode)
     this.gainNode.connect(this.audioContext.destination)
 
     // A parallel tap, not inserted in series — the analyser doesn't need to also
@@ -211,6 +212,22 @@ class AudioEngine {
   getHiResFrequencyData(): Uint8Array<ArrayBuffer> {
     this.hiResAnalyser.getByteFrequencyData(this.hiResAnalyserData)
     return this.hiResAnalyserData
+  }
+
+  /** A tap for the Now Playing visuals, open only while they are. It listens before the volume, so
+   *  a quiet player still gives a lively picture. */
+  openVisualTap(): { analyser: AnalyserNode; sampleRate: number; close: () => void } {
+    const analyser = this.audioContext.createAnalyser()
+    analyser.fftSize = 2048
+    analyser.smoothingTimeConstant = 0.72
+    analyser.minDecibels = -82
+    analyser.maxDecibels = -14
+    this.source.connect(analyser)
+    return {
+      analyser,
+      sampleRate: this.audioContext.sampleRate,
+      close: () => this.source.disconnect(analyser)
+    }
   }
 
   onEnded(listener: EndedListener): () => void {

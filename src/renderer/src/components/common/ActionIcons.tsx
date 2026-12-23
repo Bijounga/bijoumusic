@@ -107,3 +107,11 @@ export function IconWithCount({ icon, count, label }: { icon: ReactNode; count?:
     </span>
   )
 }
+
+/** A screen with a moving wave: the Now Playing visuals. */
+export const VisualsIcon = (p: IconProps): React.JSX.Element => (
+  <Svg {...p}>
+    <rect x="2.5" y="4" width="19" height="16" rx="3" />
+    <path d="M6.5 12h1.5l2-4 3.5 8 2-4h2" />
+  </Svg>
+)

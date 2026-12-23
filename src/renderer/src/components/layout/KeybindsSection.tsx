@@ -12,6 +12,8 @@ const FIXED_KEYBINDS: { label: string; keys: string[] }[] = [
   { label: 'Previous / next track', keys: ['↑', '↓'] },
   { label: 'Seek −5s / +5s', keys: ['←', '→'] },
   { label: 'Return to folders', keys: ['Backspace'] },
+  { label: 'Visuals: next one', keys: ['V'] },
+  { label: 'Visuals: full screen', keys: ['F'] },
   { label: 'Zoom (per monitor)', keys: ['Ctrl −', 'Ctrl +'] },
   { label: 'Reset zoom', keys: ['Ctrl 0'] }
 ]
@@ -30,7 +32,8 @@ const ACTION_LABELS: Record<CustomKeybindAction, string> = {
   setPreviewStart: 'Set in point (preview start)',
   setPreviewEnd: 'Set out point (preview end)',
   toggleDrawRange: 'Toggle draw-range mode',
-  addToProject: 'Add current track to a project…'
+  addToProject: 'Add current track to a project…',
+  toggleNowPlaying: 'Show or hide the visuals'
 }
 
 // Actions that need an extra picker step before capturing the key.

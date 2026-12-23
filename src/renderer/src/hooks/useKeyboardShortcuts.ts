@@ -4,6 +4,7 @@ import { usePlaybackStore } from '../state/playbackStore'
 import { useFilterStore } from '../state/filterStore'
 import { useKeybindStore } from '../state/keybindStore'
 import { useSelectionStore } from '../state/selectionStore'
+import { useNowPlayingStore } from '../state/nowPlayingStore'
 
 const SEEK_STEP_SECONDS = 5
 
@@ -36,6 +37,11 @@ export function useKeyboardShortcuts(visibleTracks: Track[]): void {
         togglePlayPause()
         return
       }
+
+      // With the visuals over the list, Esc closes them (NowPlayingView), and nothing should
+      // change in the list behind them.
+      const listCovered = useNowPlayingStore.getState().isOpen
+      if (listCovered && (event.code === 'Escape' || event.code === 'Backspace')) return
 
       if (event.code === 'Escape') {
         clearSelection()

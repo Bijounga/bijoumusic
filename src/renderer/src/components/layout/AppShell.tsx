@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useLibraryStore } from '../../state/libraryStore'
 import { useFilterStore } from '../../state/filterStore'
 import { usePlaybackStore } from '../../state/playbackStore'
@@ -9,6 +9,7 @@ import { useRecentActivityStore } from '../../state/recentActivityStore'
 import { useProjectStore } from '../../state/projectStore'
 import { useBookmarkStore } from '../../state/bookmarkStore'
 import { useDuplicateStore } from '../../state/duplicateStore'
+import { useNowPlayingStore } from '../../state/nowPlayingStore'
 import { useSortStore, type SortBy } from '../../state/sortStore'
 import { useVisibleTracks } from '../../state/useVisibleTracks'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
@@ -46,6 +47,9 @@ import UpdateBadge from './UpdateBadge'
 import SyncBadge from './SyncBadge'
 import PremiereExtBadge from './PremiereExtBadge'
 import styles from './AppShell.module.css'
+
+// Loaded the first time it's opened: the drawing code is of no use until then.
+const NowPlayingView = lazy(() => import('../nowplaying/NowPlayingView'))
 
 const AUTO_RESCAN_INTERVAL_MS = 15 * 60 * 1000
 
@@ -121,6 +125,9 @@ function AppShell(): React.JSX.Element {
 
   const currentTrack = usePlaybackStore((s) => s.currentTrack)
   const playTrack = usePlaybackStore((s) => s.playTrack)
+  const visualsOpen = useNowPlayingStore((s) => s.isOpen) && currentTrack !== null
+  // Kept in place behind the visuals, so the list is where it was afterwards.
+  const covered = visualsOpen ? styles.covered : ''
 
   const tags = useTagStore((s) => s.tags)
   const loadTags = useTagStore((s) => s.loadAll)
@@ -199,7 +206,7 @@ function AppShell(): React.JSX.Element {
   return (
     <div className={styles.shell} data-app-shell>
       <PlaybackBoundaryWatcher visibleTracks={visibleTracks} />
-      <aside className={styles.sidebarPane} data-pane="sidebar">
+      <aside className={`${styles.sidebarPane} ${covered}`} data-pane="sidebar">
       <div className={styles.sidebar}>
         <UpdateBadge />
         <SyncBadge />
@@ -319,7 +326,7 @@ function AppShell(): React.JSX.Element {
       </div>
       </aside>
 
-      <div className={styles.search} data-pane="header">
+      <div className={`${styles.search} ${covered}`} data-pane="header">
         <input
           className={styles.searchInput}
           placeholder="Search tracks, tags, aliases…"
@@ -388,7 +395,7 @@ function AppShell(): React.JSX.Element {
         </div>
       </div>
 
-      <main className={styles.list} data-pane="list">
+      <main className={`${styles.list} ${covered}`} data-pane="list">
         {isLoadingInitial ? (
           <div className={styles.emptyHint}>Loading your library…</div>
         ) : loadError ? (
@@ -406,9 +413,19 @@ function AppShell(): React.JSX.Element {
             onSelectTrack={(track) => playTrack(track)}
           />
         )}
-        <AudioAnalyzerPanels track={currentTrack} />
-        <ReactiveVisualizer track={currentTrack} />
+        {!visualsOpen && (
+          <>
+            <AudioAnalyzerPanels track={currentTrack} />
+            <ReactiveVisualizer track={currentTrack} />
+          </>
+        )}
       </main>
+
+      {visualsOpen && (
+        <Suspense fallback={null}>
+          <NowPlayingView track={currentTrack} visibleTracks={visibleTracks} />
+        </Suspense>
+      )}
 
       <footer className={styles.nowPlaying} data-pane="footer">
         <div className={styles.waveformArea}>

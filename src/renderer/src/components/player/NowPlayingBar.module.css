@@ -20,7 +20,7 @@
   display: contents;
 }
 
-@media (max-width: 1380px) {
+@media (max-width: 1600px) {
   .bar {
     flex-wrap: wrap;
     row-gap: 8px;
@@ -33,6 +33,25 @@
     gap: 8px 14px;
     flex: 1 0 100%;
   }
+}
+
+/* The cover doubles as a button for the visuals. */
+.artBtn {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.artBtn:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.artBtn:disabled {
+  cursor: default;
 }
 
 .transportCluster {
@@ -212,6 +231,25 @@
 .auditionBtnActive {
   border-color: var(--volume-boost);
   color: var(--volume-boost);
+}
+
+.auditionBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.visualsBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Lit while the visuals are open: a solid fill, so it reads in the light themes too. */
+.visualsBtnOpen,
+.visualsBtnOpen:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
 }
 
 .badge {

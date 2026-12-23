@@ -10,6 +10,7 @@ import { usePreviewClipStore } from '../state/previewClipStore'
 import { useShuffleStore } from '../state/shuffleStore'
 import { useAutoplayStore } from '../state/autoplayStore'
 import { useProjectStore } from '../state/projectStore'
+import { useNowPlayingStore } from '../state/nowPlayingStore'
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -86,6 +87,8 @@ export function useCustomKeybinds(visibleTracks: Track[]): void {
         requestOpenDownloadModal()
       } else if (bind.action === 'toggleDrawRange') {
         toggleDrawingRange()
+      } else if (bind.action === 'toggleNowPlaying') {
+        if (currentTrack) useNowPlayingStore.getState().toggle()
       } else if (bind.action === 'setPreviewStart' || bind.action === 'setPreviewEnd') {
         if (!currentTrack) return
         const currentTime = usePlaybackStore.getState().currentTime

@@ -7,6 +7,7 @@ import { useTransportControls } from '../../hooks/useTransportControls'
 import { useAuditionStore } from '../../state/auditionStore'
 import { useAutoplayStore } from '../../state/autoplayStore'
 import { useShuffleStore } from '../../state/shuffleStore'
+import { useNowPlayingStore } from '../../state/nowPlayingStore'
 import { usePreviewClipStore } from '../../state/previewClipStore'
 import { formatBpm, formatDuration } from '../../lib/format'
 import { useLibraryStore } from '../../state/libraryStore'
@@ -22,7 +23,7 @@ import PlaybackSpeedControl from './PlaybackSpeedControl'
 import AlbumArt from './AlbumArt'
 import PlaybackProgressRing from './PlaybackProgressRing'
 import ScrollingText from '../common/ScrollingText'
-import { RangeIcon, RepeatIcon, SkimIcon, SendIcon } from '../common/ActionIcons'
+import { RangeIcon, RepeatIcon, SkimIcon, SendIcon, VisualsIcon } from '../common/ActionIcons'
 import { PlayIcon, PauseIcon, PreviousTrackIcon, NextTrackIcon, ShuffleIcon, DragHandleIcon } from './TransportIcons'
 import styles from './NowPlayingBar.module.css'
 
@@ -42,6 +43,8 @@ function NowPlayingBar(): React.JSX.Element {
   const toggleAutoplay = useAutoplayStore((s) => s.toggle)
   const shuffleEnabled = useShuffleStore((s) => s.enabled)
   const toggleShuffle = useShuffleStore((s) => s.toggle)
+  const visualsOpen = useNowPlayingStore((s) => s.isOpen)
+  const toggleVisuals = useNowPlayingStore((s) => s.toggle)
   const isDrawingRange = usePreviewClipStore((s) => s.isDrawingRange)
   const toggleDrawingRange = usePreviewClipStore((s) => s.toggleDrawingRange)
   const premiereConnected = usePremiereStatus()
@@ -83,7 +86,15 @@ function NowPlayingBar(): React.JSX.Element {
 
   return (
     <div className={styles.bar}>
-      <AlbumArt track={currentTrack} />
+      <button
+        className={styles.artBtn}
+        disabled={!currentTrack}
+        onClick={toggleVisuals}
+        aria-label={visualsOpen ? 'Close the visuals' : 'Open the visuals'}
+        title={visualsOpen ? 'Back to the song list' : 'Visuals: a big picture that moves with the song'}
+      >
+        <AlbumArt track={currentTrack} />
+      </button>
 
       <div className={styles.transportCluster}>
         <button
@@ -147,6 +158,17 @@ function NowPlayingBar(): React.JSX.Element {
           <span className={styles.trackFolder}>{currentTrack.folderPath || '(root)'}</span>
         )}
       </div>
+
+      <button
+        className={`${styles.auditionBtn} ${styles.visualsBtn} ${visualsOpen ? styles.visualsBtnOpen : ''}`}
+        disabled={!currentTrack}
+        onClick={toggleVisuals}
+        aria-pressed={visualsOpen}
+        title={visualsOpen ? 'Back to the song list (Esc)' : 'Visuals: a big picture that moves with the song'}
+      >
+        <VisualsIcon size={16} />
+        Visuals
+      </button>
 
       <div className={styles.controls}>
         <button

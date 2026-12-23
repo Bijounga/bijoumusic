@@ -7,6 +7,8 @@ import TrackContextMenu from './TrackContextMenu'
 import styles from './TrackList.module.css'
 
 const ROW_HEIGHT = 52
+// Room below the last song so it can scroll clear of the spinning art and the meters.
+const FLOATING_VISUALS_HEIGHT = 156
 
 interface TrackListProps {
   tracks: Track[]
@@ -34,7 +36,8 @@ function TrackList({ tracks, activeTrackId, onSelectTrack }: TrackListProps): Re
     count: tracks.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => ROW_HEIGHT,
-    overscan: 12
+    overscan: 12,
+    paddingEnd: activeTrackId !== null ? FLOATING_VISUALS_HEIGHT : 0
   })
 
   // Plain click plays (and selects just that row, replacing any prior selection).

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFilterStore } from '../../state/filterStore'
 import { useLibraryStore } from '../../state/libraryStore'
 import styles from './DurationFilterControl.module.css'
@@ -26,7 +26,10 @@ function BpmFilterControl(): React.JSX.Element {
   const maxBpm = useFilterStore((s) => s.maxBpm)
   const setBpmRange = useFilterStore((s) => s.setBpmRange)
   // Tempos are worked out in the background; songs still waiting can't match yet.
-  const pending = useLibraryStore((s) => s.tracks.reduce((n, t) => (t.bpm === null ? n + 1 : n), 0))
+  // Counted only while the menu is open, and never inside the store selector: that runs
+  // on every store update, which during a scan meant recounting the library per file.
+  const tracks = useLibraryStore((s) => s.tracks)
+  const pending = useMemo(() => (open ? tracks.reduce((n, t) => (t.bpm === null ? n + 1 : n), 0) : 0), [open, tracks])
 
   const [minInput, setMinInput] = useState('')
   const [maxInput, setMaxInput] = useState('')

@@ -47,8 +47,8 @@
   width: 14px;
   flex-shrink: 0;
   color: var(--text-secondary);
-  font-size: 10px;
-  text-align: center;
+  display: flex;
+  justify-content: center;
 }
 
 .chevronPlaceholder {

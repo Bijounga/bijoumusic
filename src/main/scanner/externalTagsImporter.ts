@@ -1,10 +1,32 @@
-import { readdir, readFile } from 'fs/promises'
+import { readdir, readFile, stat } from 'fs/promises'
 import { join, dirname } from 'path'
 import { findTrackByPath } from '../db/repositories/tracksRepo'
-import { findTagByName, createTag, addTrackTag, type TagRow } from '../db/repositories/tagsRepo'
+import { findTagByName, createTag, addTrackTag, listAllTrackTagAssignments, type TagRow } from '../db/repositories/tagsRepo'
 import { listTagGroups, createTagGroup } from '../db/repositories/tagGroupsRepo'
 
 const SIDECAR_FOLDER_NAME = '.ts'
+const READ_BATCH = 24
+
+// The titles read from each side-file, kept while the app is open: every rescan looks at
+// thousands of them (often on a cloud drive) and nearly none have changed since the last.
+const titlesByFile = new Map<string, { mtimeMs: number; size: number; titles: string[] }>()
+
+/** The tag titles in one side-file, or null if it can't be read. */
+async function readSidecarTitles(path: string): Promise<string[] | null> {
+  try {
+    const { mtimeMs, size } = await stat(path)
+    const cached = titlesByFile.get(path)
+    if (cached && cached.mtimeMs === mtimeMs && cached.size === size) return cached.titles
+    const parsed = JSON.parse(await readFile(path, 'utf8')) as SidecarFile
+    const titles = (parsed.tags ?? [])
+      .map((t) => t.title)
+      .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+    titlesByFile.set(path, { mtimeMs, size, titles })
+    return titles
+  } catch {
+    return null
+  }
+}
 
 // The exact vocabulary your friend's TagSpaces-based auto-tagger uses (given
 // directly, 2026-09-07) — used only to slot a brand-new tag into a sensible
@@ -142,6 +164,12 @@ export async function importExternalTags(
   const result: ExternalTagImportResult = { filesRead: 0, tracksTagged: 0, tagAssignmentsAdded: 0, tagsCreated: 0 }
 
   const sidecarFolders = await findSidecarFolders(rootPath, isOff)
+  if (sidecarFolders.length === 0) return result
+
+  // What's already applied, and each tag by title, so a rescan where nothing is new
+  // doesn't ask the database about every tag of every song again.
+  const applied = new Set(listAllTrackTagAssignments().map((a) => `${a.track_id}:${a.tag_id}`))
+  const tagIdByTitle = new Map<string, number>()
 
   for (const sidecarFolder of sidecarFolders) {
     const parentDir = dirname(sidecarFolder)
@@ -154,32 +182,37 @@ export async function importExternalTags(
     }
     const jsonFiles = entries.filter((f) => f.toLowerCase().endsWith('.json'))
 
-    for (const jsonFile of jsonFiles) {
-      const originalFilename = jsonFile.slice(0, -'.json'.length)
+    let batch: (string[] | null)[] = []
+    for (let i = 0; i < jsonFiles.length; i++) {
+      if (i % READ_BATCH === 0) {
+        batch = await Promise.all(jsonFiles.slice(i, i + READ_BATCH).map((file) => readSidecarTitles(join(sidecarFolder, file))))
+      }
+      const titles = batch[i % READ_BATCH]
+      if (!titles) continue
+
+      const originalFilename = jsonFiles[i].slice(0, -'.json'.length)
       const track = findTrackByPath(join(parentDir, originalFilename))
       if (!track) continue
-
-      let parsed: SidecarFile
-      try {
-        parsed = JSON.parse(await readFile(join(sidecarFolder, jsonFile), 'utf8'))
-      } catch {
-        continue
-      }
       result.filesRead++
-
-      const titles = (parsed.tags ?? [])
-        .map((t) => t.title)
-        .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
       if (titles.length === 0) continue
 
       let taggedThisTrack = false
       for (const title of titles) {
-        let tag = findTagByName(title)
-        if (!tag) {
-          tag = createTag(title, resolveGroupIdForNewTag(title.toLowerCase()))
-          result.tagsCreated++
+        let tagId = tagIdByTitle.get(title)
+        if (tagId === undefined) {
+          let tag = findTagByName(title)
+          if (!tag) {
+            tag = createTag(title, resolveGroupIdForNewTag(title.toLowerCase()))
+            result.tagsCreated++
+          }
+          tagId = tag.id
+          tagIdByTitle.set(title, tagId)
         }
-        if (addTrackTag(track.id, tag.id)) result.tagAssignmentsAdded++
+        const key = `${track.id}:${tagId}`
+        if (!applied.has(key)) {
+          if (addTrackTag(track.id, tagId)) result.tagAssignmentsAdded++
+          applied.add(key)
+        }
         taggedThisTrack = true
       }
       if (taggedThisTrack) result.tracksTagged++

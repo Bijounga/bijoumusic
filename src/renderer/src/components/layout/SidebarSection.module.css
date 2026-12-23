@@ -13,8 +13,7 @@
 .chevron {
   width: 12px;
   flex-shrink: 0;
-  font-size: 9px;
-  color: var(--text-disabled);
+  color: var(--text-secondary);
 }
 
 .heading {

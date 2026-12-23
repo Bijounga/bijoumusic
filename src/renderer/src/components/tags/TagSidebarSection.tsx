@@ -5,6 +5,7 @@ import { useFilterStore } from '../../state/filterStore'
 import { useShownTrackIds } from '../../state/useShownTrackIds'
 import RenameContextMenu from '../common/RenameContextMenu'
 import TagStorageInfoPopover from './TagStorageInfoPopover'
+import Chevron from '../common/Chevron'
 import styles from './TagSidebarSection.module.css'
 
 const UNGROUPED_KEY = -1
@@ -215,7 +216,7 @@ function GroupSection({ groupId, groupName, tags, tagCounts, forceExpanded }: Gr
     <div>
       {isRenaming ? (
         <div className={styles.groupRow}>
-          <span className={styles.chevron}>{isExpanded ? '▾' : '▸'}</span>
+          <span className={styles.chevron}><Chevron open={isExpanded} /></span>
           <input
             className={styles.renameInput}
             autoFocus
@@ -260,7 +261,7 @@ function GroupSection({ groupId, groupName, tags, tagCounts, forceExpanded }: Gr
             handleDropOnHeader(Number(raw))
           }}
         >
-          <span className={styles.chevron}>{isExpanded ? '▾' : '▸'}</span>
+          <span className={styles.chevron}><Chevron open={isExpanded} /></span>
           <span className={styles.groupName}>{groupName}</span>
           <span className={styles.groupCount}>{tags.length}</span>
           {groupId !== null && (

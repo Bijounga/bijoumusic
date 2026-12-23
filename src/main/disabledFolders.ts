@@ -43,6 +43,13 @@ export function disabledFolderCheck(): (libraryRootId: number, folderPath: strin
   }
 }
 
+/** Library folders that are off as a whole, so their songs needn't even be read. */
+export function disabledRootIds(): number[] {
+  return readFolders()
+    .filter((f) => normalize(f.relativePath) === '')
+    .map((f) => f.libraryRootId)
+}
+
 /** Ids of every song in this library folder that sits in a turned-off folder. */
 export function trackIdsInDisabledFolders(libraryRootId: number): number[] {
   const isOff = disabledFolderCheck()
@@ -55,17 +62,17 @@ export function trackIdsInDisabledFolders(libraryRootId: number): number[] {
 export function listDisabledFolders(): DisabledFolder[] {
   const folders = readFolders()
   if (folders.length === 0) return []
-  const rows = getDb().prepare('SELECT library_root_id, folder_path FROM tracks WHERE is_missing = 0').all() as {
-    library_root_id: number
-    folder_path: string
-  }[]
+  // Grouped by folder: a few hundred rows to go through instead of every song.
+  const rows = getDb()
+    .prepare('SELECT library_root_id, folder_path, COUNT(*) AS songs FROM tracks WHERE is_missing = 0 GROUP BY library_root_id, folder_path')
+    .all() as { library_root_id: number; folder_path: string; songs: number }[]
   return folders.map((f) => {
     const path = normalize(f.relativePath)
     let songCount = 0
     for (const r of rows) {
       if (r.library_root_id !== f.libraryRootId) continue
       const folder = normalize(r.folder_path)
-      if (path === '' || folder === path || folder.startsWith(path + '/')) songCount++
+      if (path === '' || folder === path || folder.startsWith(path + '/')) songCount += r.songs
     }
     return { ...f, songCount }
   })

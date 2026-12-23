@@ -31,6 +31,7 @@ import { useGlassRefraction } from '../../hooks/useGlassRefraction'
 import DurationFilterControl from './DurationFilterControl'
 import BpmFilterControl from './BpmFilterControl'
 import SearchBlacklistControl from './SearchBlacklistControl'
+import ScanStatus from './ScanStatus'
 import FavoritesSidebarSection from '../favorites/FavoritesSidebarSection'
 import EnergySidebarSection from '../favorites/EnergySidebarSection'
 import ProjectsSidebarSection from '../projects/ProjectsSidebarSection'
@@ -89,7 +90,6 @@ function AppShell(): React.JSX.Element {
   const libraryRoots = useLibraryStore((s) => s.libraryRoots)
   const isLoadingInitial = useLibraryStore((s) => s.isLoadingInitial)
   const isScanning = useLibraryStore((s) => s.isScanning)
-  const scanProgress = useLibraryStore((s) => s.scanProgress)
   const scanError = useLibraryStore((s) => s.scanError)
   const loadError = useLibraryStore((s) => s.loadError)
   const tagImportNote = useLibraryStore((s) => s.tagImportNote)
@@ -285,6 +285,7 @@ function AppShell(): React.JSX.Element {
                 className={styles.folderSearchInput}
                 placeholder="Find a folder…"
                 value={folderSearchQuery}
+                spellCheck={false}
                 onChange={(e) => setFolderSearchQuery(e.target.value)}
               />
               <div
@@ -323,6 +324,7 @@ function AppShell(): React.JSX.Element {
           className={styles.searchInput}
           placeholder="Search tracks, tags, aliases…"
           value={searchQuery}
+          spellCheck={false}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
         <TagFilterSearch />
@@ -350,15 +352,18 @@ function AppShell(): React.JSX.Element {
             Clear all filters
           </span>
         )}
-        {isScanning && (
-          <span className={styles.scanStatus}>
-            Scanning… {scanProgress ? `${scanProgress.scanned}/${scanProgress.total}` : ''}
-          </span>
-        )}
+        <ScanStatus />
         {scanError && <span className={styles.scanError}>{scanError}</span>}
         {loadError && <span className={styles.scanError}>Couldn't load your library: {loadError}</span>}
         {tagImportNote && <span className={styles.scanStatus}>{tagImportNote}</span>}
 
+        {tracks.length > 0 && (
+          <span className={styles.songCount}>
+            {visibleTracks.length === tracks.length
+              ? `${tracks.length.toLocaleString()} songs`
+              : `${visibleTracks.length.toLocaleString()} of ${tracks.length.toLocaleString()} songs`}
+          </span>
+        )}
         <div className={styles.sortControl} title={activeView !== 'library' ? 'Sort only applies to library browsing' : undefined}>
           <select
             className={styles.sortSelect}

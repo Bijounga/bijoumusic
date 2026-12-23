@@ -57,6 +57,7 @@
   width: 70px;
   height: 12px;
   cursor: pointer;
+  accent-color: var(--screen-accent);
 }
 
 .panelDrawing:active {
@@ -96,6 +97,8 @@
   border-left: 1px solid var(--favorite-level-1);
   border-right: 1px solid var(--favorite-level-1);
   pointer-events: none;
+  /* Shown by WaveformPanel once there is a range: an empty one still drew its borders. */
+  visibility: hidden;
 }
 
 .rangeOverlayDrawing {

@@ -2,7 +2,7 @@ import { ipcMain, dialog, shell, nativeImage, BrowserWindow } from 'electron'
 import { basename } from 'path'
 import { IpcChannels } from '@shared/ipcChannels'
 import type { DisabledFolder, Track, LibraryRoot, ScanResult } from '@shared/types'
-import { disabledFolderCheck, listDisabledFolders, setFolderDisabled } from '../disabledFolders'
+import { disabledFolderCheck, disabledRootIds, listDisabledFolders, setFolderDisabled } from '../disabledFolders'
 import { listLibraryRoots, getOrCreateLibraryRoot } from '../db/repositories/libraryRootsRepo'
 import {
   listTracks,
@@ -67,7 +67,7 @@ export function registerLibraryIpc(): void {
 
   ipcMain.handle(IpcChannels.listTracks, (): Track[] => {
     const isOff = disabledFolderCheck()
-    return listTracks()
+    return listTracks(disabledRootIds())
       .filter((row) => !isOff(row.library_root_id, row.folder_path))
       .map(toTrack)
   })

@@ -41,12 +41,13 @@ export function useBackgroundWaveformGeneration(tracks: Track[]): void {
     }
 
     async function run(): Promise<void> {
+      // Asked once for the whole library: loading every finished waveform just to see
+      // that it exists meant reading thousands of files each time the app opened.
+      const finished = new Set(await window.api.listWaveformHashes())
       for (const track of queue) {
         if (runIdRef.current !== runId) return
 
-        const existing = await window.api.getWaveformPeaks(track.contentHash)
-        if (runIdRef.current !== runId) return
-        if (existing) {
+        if (finished.has(track.contentHash)) {
           // Waveform made before tempo detection existed: just work out the tempo.
           if (track.bpm === null) await fillInBpm(track)
           continue
@@ -56,6 +57,7 @@ export function useBackgroundWaveformGeneration(tracks: Track[]): void {
           const { peaks, durationSeconds, rms, bpm } = await generateWaveformPeaks(track.id)
           if (runIdRef.current !== runId) return
           void window.api.saveWaveformPeaks(track.contentHash, peaks)
+          finished.add(track.contentHash)
           if (track.durationSeconds === null) {
             void window.api.updateTrackDuration(track.id, durationSeconds)
             setTrackDuration(track.id, durationSeconds)

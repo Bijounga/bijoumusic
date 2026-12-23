@@ -52,6 +52,7 @@ function TagFilterSearch(): React.JSX.Element {
       <input
         className={styles.input}
         placeholder="Search tags…"
+        spellCheck={false}
         value={query}
         onFocus={() => setOpen(true)}
         onChange={(e) => {

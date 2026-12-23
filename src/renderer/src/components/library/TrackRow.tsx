@@ -28,7 +28,7 @@ function TrackRow({
 }: TrackRowProps): React.JSX.Element {
   const favoriteLevel = useRatingStore((s) => s.ratings.get(track.id)?.favoriteLevel ?? null)
   const favoriteMeta = favoriteLevel !== null ? FAVORITE_LEVELS.find((f) => f.level === favoriteLevel) : null
-  const hasEnergy = useRatingStore((s) => s.ratings.get(track.id)?.energyLevel != null)
+  const energyLevel = useRatingStore((s) => s.ratings.get(track.id)?.energyLevel ?? null)
 
   return (
     <div
@@ -47,6 +47,7 @@ function TrackRow({
       <RowAlbumArt track={track} />
       <div className={styles.info}>
         <div className={styles.nameRow}>
+          <ScrollingText text={track.filename} scroll={isActive} className={styles.filename} />
           {favoriteMeta && (
             <span
               className={styles.favoriteDot}
@@ -56,12 +57,11 @@ function TrackRow({
               {favoriteMeta.glyph}
             </span>
           )}
-          {hasEnergy && (
-            <span className={styles.energyDot} title="Has an energy level">
-              ▲
+          {energyLevel !== null && (
+            <span className={styles.energyDot} title={`Energy ${energyLevel}`}>
+              {energyLevel}
             </span>
           )}
-          <ScrollingText text={track.filename} scroll={isActive} className={styles.filename} />
         </div>
         <span className={styles.folder}>{track.folderPath || '(root)'}</span>
       </div>

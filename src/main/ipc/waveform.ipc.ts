@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { IpcChannels } from '@shared/ipcChannels'
 import { isDatabaseOpen } from '../db/database'
-import { readCachedPeaks, writeCachedPeaks } from '../waveform/waveformCache'
+import { listCachedPeakHashes, readCachedPeaks, writeCachedPeaks } from '../waveform/waveformCache'
 import { findSimilarByFingerprint, type SimilarityCandidate } from '../waveform/similarity'
 import { updateTrackDuration } from '../db/repositories/tracksRepo'
 
@@ -9,6 +9,8 @@ export function registerWaveformIpc(): void {
   ipcMain.handle(IpcChannels.getWaveformPeaks, async (_event, contentHash: string): Promise<Float32Array | null> => {
     return readCachedPeaks(contentHash)
   })
+
+  ipcMain.handle(IpcChannels.listWaveformHashes, (): Promise<string[]> => listCachedPeakHashes())
 
   ipcMain.handle(
     IpcChannels.saveWaveformPeaks,

@@ -76,3 +76,33 @@ select,
 textarea {
   font-family: inherit;
 }
+
+/* Scrollbars: slim and rounded, tinted from the theme's own text color so they show up
+   on every theme without competing with its accent. Don't add `scrollbar-color` or
+   `scrollbar-width` anywhere: either one makes Chromium ignore all of this and draw the
+   plain square system scrollbar instead. */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Stops the bar short of a pane's rounded corners. */
+::-webkit-scrollbar-track {
+  margin-block: calc(var(--pane-radius) / 2);
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-secondary) 45%, transparent) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-secondary) 75%, transparent) padding-box;
+}

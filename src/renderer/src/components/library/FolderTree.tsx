@@ -3,6 +3,7 @@ import type { FolderNode } from '../../lib/folderTree'
 import { useFilterStore } from '../../state/filterStore'
 import { useLibraryStore } from '../../state/libraryStore'
 import { DRAG_FOLDER_MIME } from '../../lib/dragMimes'
+import Chevron from '../common/Chevron'
 import FolderIcon from './FolderIcon'
 import styles from './FolderTree.module.css'
 
@@ -134,7 +135,7 @@ function FolderRow({ node, depth }: { node: FolderNode; depth: number }): React.
               setExpanded((v) => !v)
             }}
           >
-            {expanded ? '▾' : '▸'}
+            <Chevron open={expanded} />
           </span>
         ) : (
           <span className={styles.chevronPlaceholder} />

@@ -143,14 +143,17 @@ function WaveformPanel(): React.JSX.Element {
   // Shows the track's already-saved in/out range (if any) on the waveform even
   // when not actively dragging one, so a range set earlier — via the Preview
   // popover's buttons or a keybind — is visible here too, not just while drawing.
-  useEffect(() => {
-    if (isDrawingDragRef.current) return
+  function showSavedRange(): void {
     const liveTrack = currentTrack ? liveTracks.find((t) => t.id === currentTrack.id) : null
     if (!liveTrack || duration <= 0 || liveTrack.previewStartSeconds === null || liveTrack.previewEndSeconds === null) {
-      if (rangeOverlayRef.current) rangeOverlayRef.current.style.width = '0%'
+      if (rangeOverlayRef.current) rangeOverlayRef.current.style.visibility = 'hidden'
       return
     }
     updateRangeOverlayVisual(liveTrack.previewStartSeconds / duration, liveTrack.previewEndSeconds / duration)
+  }
+
+  useEffect(() => {
+    if (!isDrawingDragRef.current) showSavedRange()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrack, liveTracks, duration])
 
@@ -236,6 +239,7 @@ function WaveformPanel(): React.JSX.Element {
     if (!rangeOverlayRef.current) return
     const start = Math.min(fromFraction, toFraction)
     const end = Math.max(fromFraction, toFraction)
+    rangeOverlayRef.current.style.visibility = 'visible'
     rangeOverlayRef.current.style.left = `${start * 100}%`
     rangeOverlayRef.current.style.width = `${(end - start) * 100}%`
   }
@@ -338,6 +342,9 @@ function WaveformPanel(): React.JSX.Element {
           const end = Math.max(anchor, fraction) * duration
           void window.api.updateTrackPreviewRange(currentTrack.id, start, end)
           setTrackPreviewRange(currentTrack.id, start, end)
+        } else {
+          // Just a click: put back whatever range was there.
+          showSavedRange()
         }
       }
       return

@@ -1,25 +1,6 @@
 .scrollContainer {
   height: 100%;
   overflow-y: auto;
-  scrollbar-color: var(--surface-3) transparent;
-}
-
-.scrollContainer::-webkit-scrollbar {
-  width: 10px;
-}
-
-.scrollContainer::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollContainer::-webkit-scrollbar-thumb {
-  background-color: var(--surface-3);
-  border-radius: 999px;
-  border: 2px solid var(--surface-0);
-}
-
-.scrollContainer::-webkit-scrollbar-thumb:hover {
-  background-color: var(--border-subtle);
 }
 
 .row {
@@ -69,9 +50,16 @@
 
 .energyDot {
   flex-shrink: 0;
-  width: 10px;
-  text-align: center;
-  font-size: 9px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.energyDot::before {
+  content: '▲';
+  margin-right: 2px;
+  font-size: 8px;
+  vertical-align: 1px;
   color: var(--section-energy);
 }
 
@@ -101,16 +89,18 @@
    wide screens show more of the name instead of only a wider waveform. */
 .tagPills {
   flex-shrink: 0;
-  width: clamp(190px, 12vw, 300px);
+  width: clamp(200px, 13.5vw, 330px);
   display: flex;
   align-items: center;
   gap: 5px;
   overflow: hidden;
 }
 
+/* Pills give up a little width when a row's don't fit, so the "+2" stays whole. */
 .tagPill {
-  flex-shrink: 0;
-  max-width: 84px;
+  flex: 0 1 auto;
+  min-width: 34px;
+  max-width: 92px;
   padding: 1px 8px;
   border-radius: var(--radius-md);
   border: 1px solid var(--pill-color, var(--border-subtle));

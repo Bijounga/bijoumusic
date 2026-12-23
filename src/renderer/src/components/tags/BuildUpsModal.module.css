@@ -129,7 +129,6 @@
   flex: 1;
   min-height: 120px;
   overflow-y: auto;
-  scrollbar-color: var(--text-disabled) transparent;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }

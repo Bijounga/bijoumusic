@@ -1,3 +1,4 @@
+import type { Stats } from 'fs'
 import { readdir, stat, access } from 'fs/promises'
 import { join, relative, extname, basename, dirname } from 'path'
 import { getDb } from '../db/database'
@@ -6,6 +7,7 @@ import {
   findTrackByPath,
   findTracksByHash,
   insertTrack,
+  listTrackFileInfo,
   touchTrackSeen,
   moveTrack,
   updateTrackContent,
@@ -17,6 +19,13 @@ import { importExternalTags } from './externalTagsImporter'
 import { disabledFolderCheck, trackIdsInDisabledFolders } from '../disabledFolders'
 
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg'])
+
+// Looking a file up is mostly waiting (on the disk, or on Google Drive), so several are
+// asked about at once.
+const STAT_BATCH = 24
+// Every progress message makes the window redraw its "Scanning…" text; a few a second
+// is all anyone can read.
+const PROGRESS_EVERY_MS = 150
 
 export interface ScanProgress {
   scanned: number
@@ -75,6 +84,8 @@ export interface ScanOutcome {
 
 interface ScannedFiles {
   pending: PendingWrite[]
+  /** Songs found exactly as the library already has them: nothing to write. */
+  unchangedIds: number[]
   added: number
   moved: number
   updated: number
@@ -102,12 +113,31 @@ async function scanFiles(
   // commit). So writes are only *decided* here; they're collected and applied in
   // one transaction below instead of as they're found.
   const pending: PendingWrite[] = []
+  const unchangedIds: number[] = []
+
+  // Read in one go: asking the database about each file separately is what made a
+  // rescan of a big library keep the app busy for many seconds.
+  const knownByPath = new Map(listTrackFileInfo(libraryRootId).map((row) => [row.current_path, row]))
+  let batch: Stats[] = []
+  let lastProgressAt = 0
 
   for (let i = 0; i < files.length; i++) {
     const filePath = files[i]
-    onProgress?.({ scanned: i + 1, total: files.length, currentFile: filePath })
+    const now = Date.now()
+    if (now - lastProgressAt >= PROGRESS_EVERY_MS || i === files.length - 1) {
+      lastProgressAt = now
+      onProgress?.({ scanned: i + 1, total: files.length, currentFile: filePath })
+    }
 
-    const stats = await stat(filePath)
+    if (i % STAT_BATCH === 0) batch = await Promise.all(files.slice(i, i + STAT_BATCH).map((file) => stat(file)))
+    const stats = batch[i % STAT_BATCH]
+    const known = knownByPath.get(filePath)
+    if (known && known.is_missing === 0 && known.file_size_bytes === stats.size && known.file_mtime === stats.mtimeMs) {
+      unchangedIds.push(known.id)
+      unchanged++
+      continue
+    }
+
     const folderPath = relative(rootPath, dirname(filePath))
     const filename = basename(filePath)
     const extension = extname(filePath).toLowerCase()
@@ -115,7 +145,8 @@ async function scanFiles(
     // A row already owns this exact path — either it's unchanged, or its content
     // was edited in place. Either way we update that row rather than touching
     // current_path, so we never risk colliding with the path's own UNIQUE constraint.
-    const existingByPath = findTrackByPath(filePath)
+    // (Not in the list above: it may still belong to a different library folder.)
+    const existingByPath = known ?? findTrackByPath(filePath)
     if (existingByPath) {
       if (existingByPath.file_size_bytes === stats.size && existingByPath.file_mtime === stats.mtimeMs) {
         pending.push({ kind: 'touch', id: existingByPath.id })
@@ -168,7 +199,7 @@ async function scanFiles(
     added++
   }
 
-  return { pending, added, moved, updated, unchanged }
+  return { pending, unchangedIds, added, moved, updated, unchanged }
 }
 
 interface CommitResult {
@@ -180,9 +211,10 @@ interface CommitResult {
 
 /** Commits the writes scanFiles decided on — the caller applies whichever
  *  "everything else is missing" scope actually matches what it walked. */
-function commitScannedFiles(pending: PendingWrite[]): CommitResult {
+function commitScannedFiles({ pending, unchangedIds }: ScannedFiles): CommitResult {
+  if (pending.length === 0) return { ids: unchangedIds, insertedIds: [] }
   return getDb().transaction((writes: PendingWrite[]) => {
-    const ids: number[] = []
+    const ids: number[] = [...unchangedIds]
     const insertedIds: number[] = []
     for (const write of writes) {
       switch (write.kind) {
@@ -245,7 +277,7 @@ export async function scanLibraryRoot(
 
   const files = await walk(rootPath, isOff)
   const scanned = await scanFiles(files, rootPath, libraryRootId, onProgress)
-  const { ids, insertedIds } = commitScannedFiles(scanned.pending)
+  const { ids, insertedIds } = commitScannedFiles(scanned)
   // Songs in turned-off folders weren't looked for, which is not the same as gone.
   markMissingExcept(libraryRootId, [...ids, ...trackIdsInDisabledFolders(libraryRootId)])
 
@@ -285,7 +317,7 @@ export async function scanFolder(
 
   const files = await walk(targetDir, isOff)
   const scanned = await scanFiles(files, rootPath, libraryRootId, onProgress)
-  const { ids, insertedIds } = commitScannedFiles(scanned.pending)
+  const { ids, insertedIds } = commitScannedFiles(scanned)
   markMissingExceptInFolder(libraryRootId, relativePath, [...ids, ...trackIdsInDisabledFolders(libraryRootId)])
 
   const externalTags = await importExternalTags(targetDir, isOff)

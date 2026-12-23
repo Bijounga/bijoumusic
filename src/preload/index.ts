@@ -71,6 +71,7 @@ const api = {
     ipcRenderer.invoke(IpcChannels.logPlaybackEvent, trackId, eventType),
   getWaveformPeaks: (contentHash: string): Promise<Float32Array | null> =>
     ipcRenderer.invoke(IpcChannels.getWaveformPeaks, contentHash),
+  listWaveformHashes: (): Promise<string[]> => ipcRenderer.invoke(IpcChannels.listWaveformHashes),
   saveWaveformPeaks: (contentHash: string, peaks: Float32Array): Promise<void> =>
     ipcRenderer.invoke(IpcChannels.saveWaveformPeaks, contentHash, peaks),
   updateTrackDuration: (trackId: number, durationSeconds: number): Promise<void> =>

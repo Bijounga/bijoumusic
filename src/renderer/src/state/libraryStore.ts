@@ -32,13 +32,40 @@ interface LibraryState {
 
 let unsubscribeProgress: (() => void) | null = null
 
+function sameTrack(a: Track, b: Track): boolean {
+  for (const key in b) if (a[key as keyof Track] !== b[key as keyof Track]) return false
+  return true
+}
+
+/** The new list, but reusing every song object (and the whole list, when nothing at all
+ *  changed) from the old one. The library is re-read on every return to the window and
+ *  after every scan; without this each of those re-sorted and redrew everything. */
+function keepUnchanged(prev: Track[], next: Track[]): Track[] {
+  const byId = new Map(prev.map((t) => [t.id, t]))
+  let identical = prev.length === next.length
+  const merged = next.map((track, i) => {
+    const old = byId.get(track.id)
+    const kept = old && sameTrack(old, track) ? old : track
+    if (kept !== prev[i]) identical = false
+    return kept
+  })
+  return identical ? prev : merged
+}
+
+const keepIfEqual = <T>(prev: T, next: T): T => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)
+
 async function fetchLibrary(): Promise<Pick<LibraryState, 'tracks' | 'libraryRoots' | 'disabledFolders'>> {
   const [tracks, libraryRoots, disabledFolders] = await Promise.all([
     window.api.listTracks(),
     window.api.listLibraryRoots(),
     window.api.listDisabledFolders()
   ])
-  return { tracks, libraryRoots, disabledFolders }
+  const current = useLibraryStore.getState()
+  return {
+    tracks: keepUnchanged(current.tracks, tracks),
+    libraryRoots: keepIfEqual(current.libraryRoots, libraryRoots),
+    disabledFolders: keepIfEqual(current.disabledFolders, disabledFolders)
+  }
 }
 
 // Shared by rescan (whole root) and rescanFolder (one subfolder) — both go

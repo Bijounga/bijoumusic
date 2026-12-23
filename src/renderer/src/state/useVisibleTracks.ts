@@ -6,11 +6,44 @@ import { useRatingStore } from './ratingStore'
 import { useAliasStore } from './aliasStore'
 import { useRecentActivityStore } from './recentActivityStore'
 import { useProjectStore } from './projectStore'
-import { useSortStore } from './sortStore'
+import { useSortStore, type SortBy, type SortDirection } from './sortStore'
 import { useDuplicateStore } from './duplicateStore'
 import { useSimilarityStore } from './similarityStore'
 import { useSearchBlacklistStore } from './searchBlacklistStore'
 import type { Track } from '@shared/types'
+
+const compareText = new Intl.Collator().compare
+const byFolder = (a: Track, b: Track): number => compareText(a.folderPath, b.folderPath) || compareText(a.filename, b.filename)
+
+let lastSort: { tracks: Track[]; sortBy: SortBy; direction: SortDirection; sorted: Track[] } | null = null
+
+/** The whole library in the chosen order. Sorting is the slow part of showing the list,
+ *  so it's done once and the filters below only pick from it (which keeps the order);
+ *  the result is shared by everything that calls useVisibleTracks. */
+function sortedLibrary(tracks: Track[], sortBy: SortBy, direction: SortDirection): Track[] {
+  if (lastSort && lastSort.tracks === tracks && lastSort.sortBy === sortBy && lastSort.direction === direction) {
+    return lastSort.sorted
+  }
+  const sorted = [...tracks].sort((a, b) => {
+    // Songs without a known tempo go last whichever way the BPM sort runs.
+    if (sortBy === 'bpm') {
+      const aBpm = a.bpm ?? 0
+      const bBpm = b.bpm ?? 0
+      if (aBpm <= 0 || bBpm <= 0) {
+        if (aBpm <= 0 && bBpm <= 0) return byFolder(a, b)
+        return aBpm <= 0 ? 1 : -1
+      }
+      return direction === 'asc' ? aBpm - bBpm : bBpm - aBpm
+    }
+    let cmp: number
+    if (sortBy === 'name') cmp = compareText(a.filename, b.filename)
+    else if (sortBy === 'recentlyAdded') cmp = a.addedAt - b.addedAt
+    else cmp = byFolder(a, b)
+    return direction === 'asc' ? cmp : -cmp
+  })
+  lastSort = { tracks, sortBy, direction, sorted }
+  return sorted
+}
 
 /**
  * The single ordered list of tracks currently visible under the active filters.
@@ -64,7 +97,11 @@ export function useVisibleTracks(): Track[] {
     } else if (activeView === 'similar') {
       result = similarResultIds.map((id) => trackById.get(id)).filter((t): t is Track => t !== undefined)
     } else {
-      result = tracks
+      // Recently Played / Most Used / a Project already have their own meaningful
+      // order (recency, usage, manual project order) — the sort control only
+      // applies to plain library browsing, where "folder order" would otherwise be
+      // the only option.
+      result = sortedLibrary(tracks, sortBy, sortDirection)
 
       if (selectedFolder !== null) {
         const { libraryRootId, relativePath } = selectedFolder
@@ -97,29 +134,6 @@ export function useVisibleTracks(): Track[] {
           return level != null && selectedEnergyLevels.includes(level)
         })
       }
-
-      // Recently Played / Most Used / a Project already have their own meaningful
-      // order (recency, usage, manual project order) — the sort control only
-      // applies to plain library browsing, where "folder order" would otherwise be
-      // the only option.
-      const sorted = [...result].sort((a, b) => {
-        // Songs without a known tempo go last whichever way the BPM sort runs.
-        if (sortBy === 'bpm') {
-          const aBpm = a.bpm ?? 0
-          const bBpm = b.bpm ?? 0
-          if (aBpm <= 0 || bBpm <= 0) {
-            if (aBpm <= 0 && bBpm <= 0) return a.folderPath.localeCompare(b.folderPath) || a.filename.localeCompare(b.filename)
-            return aBpm <= 0 ? 1 : -1
-          }
-          return sortDirection === 'asc' ? aBpm - bBpm : bBpm - aBpm
-        }
-        let cmp: number
-        if (sortBy === 'name') cmp = a.filename.localeCompare(b.filename)
-        else if (sortBy === 'recentlyAdded') cmp = a.addedAt - b.addedAt
-        else cmp = a.folderPath.localeCompare(b.folderPath) || a.filename.localeCompare(b.filename)
-        return sortDirection === 'asc' ? cmp : -cmp
-      })
-      result = sorted
     }
 
     const query = searchQuery.trim().toLowerCase()

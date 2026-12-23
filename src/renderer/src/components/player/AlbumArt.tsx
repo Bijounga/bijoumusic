@@ -6,7 +6,7 @@ function AlbumArt({ track }: { track: Track | null }): React.JSX.Element {
   const art = useAlbumArt(track)
 
   if (!track) {
-    return <div className={styles.placeholder} />
+    return <div className={styles.placeholder}>♫</div>
   }
 
   if (!art) {

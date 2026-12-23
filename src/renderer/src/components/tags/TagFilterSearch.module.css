@@ -1,15 +1,15 @@
 .wrapper {
   position: relative;
   width: 220px;
-  margin-left: 10px;
   flex-shrink: 0;
 }
 
 .input {
   width: 100%;
   background: var(--surface-2);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-md);
+  box-shadow: var(--well-shadow);
   color: var(--text-primary);
   padding: 8px 12px;
   font-size: 13.5px;

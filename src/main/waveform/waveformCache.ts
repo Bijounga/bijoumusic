@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { join } from 'path'
-import { readFile, writeFile, mkdir } from 'fs/promises'
+import { readdir, readFile, writeFile, mkdir } from 'fs/promises'
 
 function cacheDir(): string {
   return join(app.getPath('userData'), 'waveform-cache')
@@ -18,6 +18,15 @@ export async function readCachedPeaks(contentHash: string): Promise<Float32Array
     return new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / Float32Array.BYTES_PER_ELEMENT)
   } catch {
     return null
+  }
+}
+
+/** The content hash of every song that already has a waveform. */
+export async function listCachedPeakHashes(): Promise<string[]> {
+  try {
+    return (await readdir(cacheDir())).filter((f) => f.endsWith('.peaks')).map((f) => f.slice(0, -'.peaks'.length))
+  } catch {
+    return []
   }
 }
 

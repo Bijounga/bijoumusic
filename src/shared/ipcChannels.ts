@@ -13,6 +13,7 @@ export const IpcChannels = {
   applyBuildUps: 'buildups:apply',
   logPlaybackEvent: 'playback:log-event',
   getWaveformPeaks: 'waveform:get-peaks',
+  listWaveformHashes: 'waveform:list-hashes',
   saveWaveformPeaks: 'waveform:save-peaks',
   updateTrackDuration: 'library:update-track-duration',
   listTagGroups: 'tags:list-groups',

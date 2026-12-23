@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { setSetting } from '../../lib/settingsSync'
+import Chevron from '../common/Chevron'
 import styles from './SidebarSection.module.css'
 
 function loadExpanded(storageKey: string): boolean {
@@ -43,7 +44,7 @@ function SidebarSection({ title, accentColor, storageKey, extra, children }: Sid
   return (
     <div className={styles.section}>
       <div className={styles.headingRow} onClick={toggle}>
-        <span className={styles.chevron}>{expanded ? '▾' : '▸'}</span>
+        <span className={styles.chevron}><Chevron open={expanded} /></span>
         <p className={styles.heading} style={{ color: accentColor }}>
           {title}
         </p>

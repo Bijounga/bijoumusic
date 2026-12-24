@@ -15,6 +15,16 @@
   --accent: var(--screen-accent);
 }
 
+/* A cover can have any color, the theme's own included, so the playhead gets one that never gets
+   lost between them. */
+.panel[data-colored='on dark'] {
+  --accent: #ffffff;
+}
+
+.panel[data-colored='on light'] {
+  --accent: #1d1d22;
+}
+
 .panel:active {
   cursor: grabbing;
 }
@@ -33,27 +43,72 @@
   cursor: crosshair;
 }
 
-.tagIntensityControl {
+/* What the colors mean, and where they come from. Shown while the mouse is over the waveform. */
+.colorControl {
   position: absolute;
+  z-index: 1;
   top: 6px;
   right: 8px;
   display: flex;
   align-items: center;
-  padding: 3px 6px;
-  border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.35);
+  gap: 10px;
+  padding: 3px 3px 3px 10px;
+  border-radius: 999px;
+  background: rgba(12, 13, 17, 0.8);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
   opacity: 0;
   pointer-events: none;
   cursor: default;
   transition: opacity var(--duration-fast) var(--ease-standard);
 }
 
-.tagIntensityVisible {
+.colorControlVisible,
+.colorControl:has(:focus-visible) {
   opacity: 1;
   pointer-events: auto;
 }
 
-.tagIntensityControl input[type='range'] {
+.legend {
+  display: flex;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  /* On a light theme the highs are the darkest color, and the control is always dark. */
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.colorChoice {
+  display: flex;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.colorChoice button {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.colorChoice button[aria-pressed='true'] {
+  background: #fff;
+  color: #15161b;
+  font-weight: 600;
+}
+
+.colorControl input[type='range'] {
   width: 70px;
   height: 12px;
   cursor: pointer;

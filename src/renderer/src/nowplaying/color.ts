@@ -57,7 +57,8 @@ export function toLch(r: number, g: number, b: number): Lch {
 
 const hueGap = (a: number, b: number): number => Math.abs(((a - b + 540) % 360) - 180)
 
-interface Hues {
+/** What a cover's colors come down to. */
+export interface Hues {
   /** Main and second hue, and how colorful each one is. */
   a: number
   b: number
@@ -77,7 +78,7 @@ const PAIRS: Hues[] = [
   { a: 90, b: 160, ca: 0.15, cb: 0.13 }
 ]
 
-function huesOf(image: CanvasImageSource): Hues {
+export function huesOf(image: CanvasImageSource): Hues {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 48
   const x = canvas.getContext('2d', { willReadFrequently: true })!
@@ -123,8 +124,11 @@ function huesOf(image: CanvasImageSource): Hues {
 
 /** Four roles from a cover: deep, main, second and light. Hues come from the art, lightness from
  *  us. Without a cover the song's id picks one of a few ready-made pairs. */
-export function palette(image: CanvasImageSource | null, id: number): Palette {
-  const hues = image ? huesOf(image) : { ...PAIRS[Math.abs(id) % PAIRS.length] }
+export const palette = (image: CanvasImageSource | null, id: number): Palette =>
+  paletteFrom(image ? huesOf(image) : null, id)
+
+export function paletteFrom(found: Hues | null, id: number): Palette {
+  const hues = { ...(found ?? PAIRS[Math.abs(id) % PAIRS.length]) }
   // Olive never looks good glowing.
   const nice = (h: number): number => (h > 92 && h < 140 ? 144 : h)
   const lift = (h: number): number => (h > 70 && h < 205 ? 0.07 : 0)

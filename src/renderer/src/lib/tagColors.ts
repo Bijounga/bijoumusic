@@ -1,3 +1,5 @@
+import { toLch } from '../nowplaying/color'
+
 // Tags have no per-tag color stored today (the `color` column exists in the DB
 // but nothing sets or surfaces it) — so pills get a color deterministically
 // derived from the tag's id instead. Same tag always renders the same color
@@ -45,6 +47,12 @@ function parseColor(input: string): [number, number, number, number] {
   return [0, 0, 0, 1]
 }
 
+/** How light a color looks, 0 to 1. */
+export function lightnessOf(color: string): number {
+  const [r, g, b] = parseColor(color)
+  return toLch(r, g, b)[0]
+}
+
 /** Linear RGBA blend between two CSS colors (hex or rgb/rgba) — t=0 is pure a,
  *  t=1 is pure b. Used to fade a tag color toward the plain default color, which
  *  is what the intensity slider actually controls (not transparency alone — a
@@ -67,11 +75,18 @@ export function mixColor(a: string, b: string, t: number): string {
  *  is solid, 2+ reads as a genuine color wheel/spread across the slots rather
  *  than one blended-average hue. Shared by every "spread N tag colors across M
  *  discrete positions" visual (the reactive ring, spectrum bars, spectrogram
- *  frequency rows) so they all agree on the same mapping. */
-export function tagColorForSlot(slotIndex: number, totalSlots: number, tagColors: string[], fallback: string): string {
+ *  frequency rows) so they all agree on the same mapping. With `ends`, it doesn't
+ *  lead back to the first color: the last slot has the last one. */
+export function tagColorForSlot(
+  slotIndex: number,
+  totalSlots: number,
+  tagColors: string[],
+  fallback: string,
+  ends = false
+): string {
   if (tagColors.length === 0) return fallback
-  const fraction = slotIndex / totalSlots
-  const scaled = fraction * tagColors.length
+  const fraction = slotIndex / (ends ? totalSlots - 1 : totalSlots)
+  const scaled = fraction * (ends ? tagColors.length - 1 : tagColors.length)
   const i = Math.floor(scaled) % tagColors.length
   const next = (i + 1) % tagColors.length
   return tagColors.length === 1 ? tagColors[0] : mixColor(tagColors[i], tagColors[next], scaled - Math.floor(scaled))

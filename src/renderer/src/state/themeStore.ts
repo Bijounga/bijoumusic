@@ -17,6 +17,13 @@ export type ThemeId =
   | 'soft-3d'
   | 'soft-3d-dark'
   | 'techno-flat'
+  | 'limelight'
+  | 'worlds'
+
+/** The Worlds theme works, but it's set aside until there's a better idea for it (2026-12-23).
+ *  `true` puts it back in the menu; until then none of its code gets into the app. */
+export const WORLDS: boolean = false
+
 const KNOWN_THEMES: ThemeId[] = [
   'dark',
   'frutiger-luna',
@@ -28,19 +35,23 @@ const KNOWN_THEMES: ThemeId[] = [
   'liquid-glass-dark',
   'soft-3d',
   'soft-3d-dark',
-  'techno-flat'
+  'techno-flat',
+  'limelight',
+  ...(WORLDS ? (['worlds'] as const) : [])
 ]
 const DEFAULT_THEME: ThemeId = 'dark'
 
 const STORAGE_KEY = 'bijoumusic:theme'
 
-function isThemeId(value: string): value is ThemeId {
+export function isThemeId(value: string): value is ThemeId {
   return (KNOWN_THEMES as string[]).includes(value)
 }
 
 function load(): ThemeId {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
+    // Its nearest relative, for whoever had it on.
+    if (raw === 'worlds' && !WORLDS) return 'limelight'
     return raw && isThemeId(raw) ? raw : DEFAULT_THEME
   } catch {
     return DEFAULT_THEME
@@ -69,10 +80,19 @@ export function applyThemeAttribute(id: ThemeId): void {
 interface ThemeState {
   theme: ThemeId
   setTheme: (id: ThemeId) => void
+  /** Goes up when a theme that takes its colors from the song has new ones. */
+  tint: number
+  retint: () => void
 }
 
 export const useThemeStore = create<ThemeState>((set) => ({
   theme: load(),
+  tint: 0,
+  retint: () =>
+    set((s) => {
+      document.documentElement.dataset.tint = String(s.tint + 1)
+      return { tint: s.tint + 1 }
+    }),
   setTheme: (id) => {
     save(id)
     applyThemeAttribute(id)

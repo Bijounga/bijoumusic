@@ -31,7 +31,7 @@ let cachedTheme: string | undefined
 const colorCache = new Map<string, string>()
 
 export function cachedThemeColor(cssVar: string): string {
-  const theme = document.documentElement.dataset.theme
+  const theme = `${document.documentElement.dataset.theme}${document.documentElement.dataset.tint}`
   if (theme !== cachedTheme) {
     colorCache.clear()
     cachedTheme = theme

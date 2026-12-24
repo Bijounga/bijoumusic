@@ -131,6 +131,7 @@
 }
 
 .rowWaveformEmpty {
+  display: flex;
   flex: 1;
   min-width: 0;
   height: 34px;

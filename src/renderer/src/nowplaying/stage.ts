@@ -1,6 +1,7 @@
 import { audioEngine } from '../audio/AudioEngine'
 import { ROLES, clamp, rgbPalette, smooth, type Rgb } from './color'
 import { drawHologram } from './hologram'
+import { HORIZON, LAND, PAST, PAST_ROWS, PAST_SECONDS, type HorizonView } from './horizon'
 import type { Live } from './live'
 import { BALLS, MarbleField, SIDE } from './marbles'
 import { PocketScreen } from './pocket'
@@ -8,7 +9,8 @@ import { printPoster, printStrip } from './poster'
 import { ScanLayer } from './scan'
 import * as S from './shaders'
 import { drawSigns, drawWord } from './signs'
-import { SLICES, levelBetween, loudAt, type StageSong } from './song'
+import { SLICES, levelBetween, loudAt } from '../audio/songLevels'
+import type { StageSong } from './song'
 import { drawScreen, printDeck, printRecord } from './turntable'
 
 // The Now Playing stage: listens to the song, keeps the beat, and draws the chosen visual on one
@@ -20,10 +22,20 @@ export interface Stage {
   setVisual: (visual: number) => void
   /** Something about the current song changed or became known (tags, tempo, measured levels). */
   update: (facts: Partial<Pick<StageSong, 'tags' | 'bpm' | 'levels'>>) => void
+  /** For the Limelight scene: where it sits in the window, its land and the colors along it, and
+   *  what the land is made of, if it should have the waveform's three colors instead. */
+  setHorizon: (view: HorizonView) => void
+  setLand: (land: Uint8Array<ArrayBuffer>, tint: Uint8Array<ArrayBuffer>, strata: Uint8Array<ArrayBuffer> | null) => void
   dispose: () => void
 }
 
+export const HORIZON_SCENE = 19
+/** Width and height of the small copy of the scene that lights the rest of the window. */
+export const SMALL = [192, 108] as const
+
 export interface StageEvents {
+  /** A small copy of the whole window's scene is in the canvas' bottom left corner. */
+  onSmall?: () => void
   /** The graphics card was reset; the stage has to be made again. */
   onLost: () => void
   /** This visual can't be drawn on this computer. */
@@ -65,7 +77,8 @@ const PROGRAMS: Record<string, Source> = {
   words: [S.WORDS],
   scan: [S.SCAN],
   pocket: [S.POCKET],
-  dots: [S.DOTS]
+  dots: [S.DOTS],
+  horizon: [HORIZON]
 }
 /** What each visual needs, the program that makes the final picture first. Same order as VISUALS. */
 const NEEDS: string[][] = [
@@ -87,11 +100,12 @@ const NEEDS: string[][] = [
   ['words'],
   ['scan'],
   ['pocket'],
-  ['dots']
+  ['dots'],
+  ['horizon']
 ]
 
 // Pictures the programs read, by the name they use for it. The place in the list is its slot.
-const TEXTURES = ['aud', 'art', 'prev', 'holo', 'ink', 'strip', 'vin', 'scr', 'glyph', 'word', 'over', 'pos', 'bcol'] as const
+const TEXTURES = ['aud', 'art', 'prev', 'holo', 'ink', 'strip', 'vin', 'scr', 'glyph', 'word', 'over', 'pos', 'bcol', 'land', 'past', 'tint', 'strata'] as const
 type TextureName = (typeof TEXTURES)[number]
 
 interface Program {
@@ -291,6 +305,15 @@ export function createStage(canvas: HTMLCanvasElement, events: StageEvents): Sta
       if (u[uniform]) gl!.uniform1f(u[uniform], value)
     }
     if (u.R) gl!.uniform2f(u.R, canvas.width, canvas.height)
+    set('split', split)
+    if (u.geo && horizon) {
+      const small = w === SMALL[0]
+      const [W, H] = horizon.window
+      gl!.uniform4f(u.geo, W, horizon.water, horizon.unit, small ? 0 : 1)
+      gl!.uniform4fv(u.view, small ? [0, 0, W, H] : horizon.part)
+      gl!.uniform1i(u.kind, horizon.scenery)
+      gl!.uniform1f(u.headp, pastHead / PAST)
+    }
     for (const key of ['T', 'bass', 'mid', 'high', 'kick', 'kt', 'rise', 'spin', 'sn', 'st'] as const) set(key, live[key])
     // There is always a picture; this tells the programs that look better plain than with a drawn
     // stand-in whether it's the song's own cover.
@@ -322,6 +345,27 @@ export function createStage(canvas: HTMLCanvasElement, events: StageEvents): Sta
       gl!.uniform1i(u[texture], i)
     })
     gl!.drawArrays(mode, 0, count)
+  }
+
+  /** The last seconds of sound, a column for each moment, going round. */
+  let horizon: HorizonView | null = null
+  /** How far the land's own colors have come through (0-1), and where that's going. */
+  let split = 0
+  let splitGoal = 0
+  const past = new Uint8Array(PAST * PAST_ROWS)
+  let pastHead = 0
+  let pastOwed = 0
+  /** Comes up slowly after a jump, so the light in the sky never starts with a hard edge. */
+  let pastGain = 0
+  let turn = 0
+  function remember(dt: number): void {
+    pastOwed += (dt * PAST) / PAST_SECONDS
+    pastGain = Math.min(1, pastGain + dt / 1.6)
+    while (pastOwed >= 1) {
+      pastOwed--
+      pastHead = (pastHead + 1) % PAST
+      for (let j = 0; j < PAST_ROWS; j++) past[j * PAST + pastHead] = live.sound[Math.floor((j * 256) / PAST_ROWS)] * pastGain * pastGain
+    }
   }
 
   /** Everything that is printed once per song and size instead of drawn per frame. */
@@ -380,7 +424,7 @@ export function createStage(canvas: HTMLCanvasElement, events: StageEvents): Sta
   function paint(steps: number): boolean {
     if (!song || !NEEDS[visual].map(prepared).every(Boolean)) return false
     const box = canvas.parentElement!
-    const k = Math.min(1, WIDTHS[quality] / Math.max(1, box.clientWidth))
+    const k = Math.min(1, (WIDTHS[quality] * 0.75) / Math.sqrt(Math.max(1, box.clientWidth * box.clientHeight)))
     const w = Math.max(2, Math.round(box.clientWidth * k))
     const h = Math.max(2, Math.round(box.clientHeight * k))
     if (canvas.width !== w || canvas.height !== h) {
@@ -390,6 +434,18 @@ export function createStage(canvas: HTMLCanvasElement, events: StageEvents): Sta
     bind('aud', {})
     gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.R8, 256, 3, 0, gl!.RED, gl!.UNSIGNED_BYTE, live.sound)
 
+    if (visual === HORIZON_SCENE) {
+      if (!horizon || !textures.land) return false
+      if (!audioEngine.isPaused()) remember(steps / 60)
+      bind('past', { repeat: true })
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.R8, PAST, PAST_ROWS, 0, gl!.RED, gl!.UNSIGNED_BYTE, past)
+      if (turn++ % 2 === 0 || !steps) {
+        pass('horizon', null, SMALL[0], SMALL[1])
+        events.onSmall?.()
+      }
+      pass('horizon', null, w, h)
+      return true
+    }
     if (visual === POND || visual === BUTTERFLY) {
       const scale = visual === POND ? 0.42 : 0.62
       const last = needPair(Math.round(w * scale), Math.round(h * scale))
@@ -635,6 +691,7 @@ export function createStage(canvas: HTMLCanvasElement, events: StageEvents): Sta
     for (const role of ROLES) {
       live.colors[role] = live.colors[role].map((v, i) => v + (target[role][i] - v) * ease) as Rgb
     }
+    split += (splitGoal - split) * ease
     if (stale) {
       still()
     } else {
@@ -678,6 +735,7 @@ export function createStage(canvas: HTMLCanvasElement, events: StageEvents): Sta
     if (frameId) return
     hear(0.4)
     live.colors = rgbPalette(song.palette)
+    split = splitGoal
     still()
     // Not prepared yet: keep asking.
     if (stale && !broken) go()
@@ -734,6 +792,22 @@ export function createStage(canvas: HTMLCanvasElement, events: StageEvents): Sta
       NEEDS[visual].forEach(start)
       if (audioEngine.isPaused()) show()
       else go()
+    },
+    setHorizon(view) {
+      horizon = view
+      show()
+    },
+    setLand(land, tint, strata) {
+      bind('land', {})
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, LAND, 1, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, land)
+      bind('tint', {})
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, tint.length / 4, 1, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, tint)
+      splitGoal = strata ? 1 : 0
+      if (strata) {
+        bind('strata', {})
+        gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, LAND, 1, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, strata)
+      }
+      show()
     },
     update(facts) {
       if (!song) return

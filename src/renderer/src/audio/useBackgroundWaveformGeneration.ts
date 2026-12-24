@@ -1,14 +1,18 @@
 import { useEffect, useRef } from 'react'
 import type { Track } from '@shared/types'
 import { detectTrackBpm, generateWaveformPeaks } from './generateWaveformPeaks'
+import { measuredLook, nextWanted } from './songLook'
+import { savePeaks } from './useCachedWaveformPeaks'
 import { useLibraryStore } from '../state/libraryStore'
 
 const DELAY_BETWEEN_TRACKS_MS = 350
+const DELAY_BETWEEN_ROWS_MS = 60
 const MIN_SECONDS_FOR_BPM = 12
 
 /** Walks the whole library in the background, one track at a time, generating and
- *  caching a waveform for anything that doesn't have one yet — so per-row waveforms
- *  fill in on their own instead of only appearing for tracks you've actually opened.
+ *  caching a waveform for anything that doesn't have one yet, and measuring the bass,
+ *  mids and highs for the colored one — so per-row waveforms fill in on their own
+ *  instead of only appearing for tracks you've actually opened. Rows on screen go first.
  *  A small delay between tracks keeps this from competing with anything you're doing;
  *  restarting only on `tracks.length` (not every array reference change) means a
  *  duration patch mid-run doesn't reset the whole pass back to the start. */
@@ -44,19 +48,34 @@ export function useBackgroundWaveformGeneration(tracks: Track[]): void {
       // Asked once for the whole library: loading every finished waveform just to see
       // that it exists meant reading thousands of files each time the app opened.
       const finished = new Set(await window.api.listWaveformHashes())
+      const measured = new Set(await window.api.listSongLooks())
+
+      async function measure(track: Track): Promise<void> {
+        if (measured.has(track.contentHash)) return
+        measured.add(track.contentHash)
+        await measuredLook(track)
+        await new Promise((resolve) => setTimeout(resolve, DELAY_BETWEEN_TRACKS_MS))
+      }
+
       for (const track of queue) {
+        for (let row = nextWanted(); row && runIdRef.current === runId; row = nextWanted()) {
+          measured.add(row.contentHash)
+          await measuredLook(row)
+          await new Promise((resolve) => setTimeout(resolve, DELAY_BETWEEN_ROWS_MS))
+        }
         if (runIdRef.current !== runId) return
 
         if (finished.has(track.contentHash)) {
           // Waveform made before tempo detection existed: just work out the tempo.
           if (track.bpm === null) await fillInBpm(track)
+          if (runIdRef.current === runId) await measure(track)
           continue
         }
 
         try {
           const { peaks, durationSeconds, rms, bpm } = await generateWaveformPeaks(track.id)
           if (runIdRef.current !== runId) return
-          void window.api.saveWaveformPeaks(track.contentHash, peaks)
+          savePeaks(track.contentHash, peaks)
           finished.add(track.contentHash)
           if (track.durationSeconds === null) {
             void window.api.updateTrackDuration(track.id, durationSeconds)
@@ -73,6 +92,7 @@ export function useBackgroundWaveformGeneration(tracks: Track[]): void {
         }
 
         await new Promise((resolve) => setTimeout(resolve, DELAY_BETWEEN_TRACKS_MS))
+        if (runIdRef.current === runId) await measure(track)
       }
     }
 

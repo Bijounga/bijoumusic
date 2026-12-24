@@ -4,6 +4,7 @@ import { flattenFolderTree } from '../../lib/folderTree'
 import { useKeybindStore, type CustomKeybindAction } from '../../state/keybindStore'
 import { useTagStore } from '../../state/tagStore'
 import { useProjectStore } from '../../state/projectStore'
+import { useThemeStore } from '../../state/themeStore'
 import styles from './KeybindsSection.module.css'
 
 const FIXED_KEYBINDS: { label: string; keys: string[] }[] = [
@@ -58,6 +59,7 @@ function KeybindsSection({ folderTree }: { folderTree: FolderNode[] }): React.JS
   const setCapturingKeybind = useKeybindStore((s) => s.setCapturingKeybind)
   const tags = useTagStore((s) => s.tags)
   const projects = useProjectStore((s) => s.projects)
+  const inWorlds = useThemeStore((s) => s.theme === 'worlds')
 
   const [step, setStep] = useState<WizardStep>('idle')
   const [pendingAction, setPendingAction] = useState<CustomKeybindAction | null>(null)
@@ -157,7 +159,7 @@ function KeybindsSection({ folderTree }: { folderTree: FolderNode[] }): React.JS
       <div className={styles.list}>
         {FIXED_KEYBINDS.map((bind) => (
           <div key={bind.label} className={styles.row}>
-            <span className={styles.label}>{bind.label}</span>
+            <span className={styles.label}>{inWorlds && bind.keys[0] === 'Backspace' ? 'All places' : bind.label}</span>
             <span className={styles.keys}>
               {bind.keys.map((k) => (
                 <span key={k} className={styles.key}>

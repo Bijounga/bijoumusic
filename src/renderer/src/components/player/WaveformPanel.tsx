@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePlaybackStore } from '../../state/playbackStore'
 import { useWaveformPeaks } from '../../audio/useWaveformPeaks'
+import { useWaveLook } from '../../audio/songLook'
 import { usePreviewClipStore } from '../../state/previewClipStore'
 import { useLibraryStore } from '../../state/libraryStore'
 import { useTrackTagColors } from '../../hooks/useTrackTagColors'
-import { waveformFillStyle } from '../../lib/tagColors'
+import { mixColor, waveformFillStyle } from '../../lib/tagColors'
+import { between, drawLayers, layerColors, layersOf, onLightBackground, outlineOf, type Layers } from '../../lib/waveLayers'
+import type { Palette } from '../../nowplaying/color'
+import { useWaveformColorsStore } from '../../state/waveformColorsStore'
 import { useWaveformIntensityStore } from '../../state/waveformIntensityStore'
 import { useThemeStore } from '../../state/themeStore'
 import { useBookmarkStore } from '../../state/bookmarkStore'
@@ -25,6 +29,8 @@ const MIN_BAR_HEIGHT = 2
 // spacing seeks out this much gives the browser time to actually output a few
 // frames each time, which is what makes the scrub audible.
 const SCRUB_SEEK_THROTTLE_MS = 100
+/** How long the outline of a new song takes to open up into its three layers. */
+const OPEN_MS = 500
 
 /** Reads live theme tokens rather than hardcoding colors, so a theme change (e.g.
  *  adjusting --accent) propagates here automatically without touching this file. */
@@ -89,6 +95,26 @@ function drawWaveform(
   ctx.fillStyle = waveformFillStyle(ctx, widthPx, tagColors, fallbackColor, tagIntensity)
 
   const bucketCount = peaks.length / 2
+  if (themeColor('--waveform-shape') === 'skyline') {
+    // Rounded bars standing on the bottom edge, so a picture above them stays in view.
+    // Tag colors are lifted toward white, or the darker ones would sink into the picture.
+    const lifted = tagColors.map((c) => mixColor(c, '#ffffff', 0.45))
+    ctx.fillStyle = waveformFillStyle(ctx, widthPx, lifted, fallbackColor, tagIntensity)
+    ctx.globalAlpha = alpha === 1 ? 1 : 0.9
+    const count = Math.floor(widthPx / 5)
+    const tallest = heightPx * 0.42
+    ctx.beginPath()
+    for (let i = 0; i < count; i++) {
+      let peak = 0
+      for (let j = Math.floor((i * bucketCount) / count); j < ((i + 1) * bucketCount) / count; j++) {
+        peak = Math.max(peak, (peaks[j * 2 + 1] - peaks[j * 2]) / 2)
+      }
+      const tall = Math.max(4, peak ** 1.25 * tallest)
+      ctx.roundRect(i * 5 + 1, heightPx - 8 - tall, 3, tall, 1.5)
+    }
+    ctx.fill()
+    return
+  }
   const barWidth = widthPx / bucketCount
   const midY = heightPx / 2
 
@@ -105,6 +131,28 @@ function drawWaveform(
   if (glossy) applyGloss(ctx, widthPx, heightPx)
 }
 
+/** The colored waveform, in its cover's colors. */
+function drawColored(
+  canvas: HTMLCanvasElement,
+  width: number,
+  height: number,
+  layers: Layers,
+  palette: Palette,
+  onLight: boolean,
+  dim: boolean
+): void {
+  const dpr = window.devicePixelRatio || 1
+  canvas.width = width * dpr
+  canvas.height = height * dpr
+  canvas.style.width = `${width}px`
+  canvas.style.height = `${height}px`
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.scale(dpr, dpr)
+  drawLayers(ctx, height, layers, { palette, onLight, dim })
+  if (!dim) applyGloss(ctx, width, height)
+}
+
 const NO_BOOKMARKS: TrackBookmark[] = []
 
 function WaveformPanel(): React.JSX.Element {
@@ -116,7 +164,14 @@ function WaveformPanel(): React.JSX.Element {
   const tagColors = useTrackTagColors(currentTrack?.id)
   const tagIntensity = useWaveformIntensityStore((s) => s.intensity)
   const setTagIntensity = useWaveformIntensityStore((s) => s.setIntensity)
-  const theme = useThemeStore((s) => s.theme)
+  const theme = useThemeStore((s) => s.theme + s.tint)
+  const colors = useWaveformColorsStore((s) => s.colors)
+  const setColors = useWaveformColorsStore((s) => s.setColors)
+  const look = useWaveLook(colors === 'cover' ? currentTrack : null)
+  // The song whose outline is showing while it's being measured.
+  const outlinedRef = useRef<Palette | null>(null)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const onLight = useMemo(() => onLightBackground(themeColor('--waveform-dim')), [theme])
   const bookmarks = useBookmarkStore((s) => (currentTrack ? s.bookmarksByTrack.get(currentTrack.id) : undefined)) ?? NO_BOOKMARKS
 
   const containerRef = useRef<HTMLDivElement>(null)
@@ -157,24 +212,44 @@ function WaveformPanel(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrack, liveTracks, duration])
 
+  // The last song's waveform doesn't stay under a new one that takes a while.
+  const levels = look?.levels ?? null
+  const nothingYet = currentTrack !== null && !levels && (isLoading || failed)
+  useEffect(() => {
+    if (!nothingYet) return
+    const timer = setTimeout(() => {
+      for (const { current: canvas } of [dimCanvasRef, brightCanvasRef]) if (canvas) canvas.width = 0
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [nothingYet])
+
   // Static waveform, redrawn only when peaks change or the panel resizes — not on
   // every frame, which is what keeps this cheap.
   useEffect(() => {
     const container = containerRef.current
     const dimCanvas = dimCanvasRef.current
     const brightCanvas = brightCanvasRef.current
-    if (!container || !dimCanvas || !brightCanvas || !peaks) return
+    if (!container || !dimCanvas || !brightCanvas) return
+    if (colors === 'cover' ? !look || !(levels || peaks) : !peaks) return
 
+    let opened = 1
     const redraw = (): void => {
       const width = container.clientWidth
       const height = container.clientHeight
       if (width === 0 || height === 0) return
-      // With tag colors to work with, the dim layer becomes a faded version of the
-      // same gradient (rather than a flat theme color) so the two layers read as
-      // "the track's own colors, dimmed" vs "lit up" instead of two unrelated hues.
-      const dimAlpha = tagColors.length > 0 ? 0.4 : 1
-      drawWaveform(dimCanvas, width, height, peaks, tagColors, themeColor('--waveform-dim'), dimAlpha, tagIntensity)
-      drawWaveform(brightCanvas, width, height, peaks, tagColors, themeColor('--screen-accent'), 1, tagIntensity, true)
+      if (look) {
+        const whole = levels ? layersOf(levels, width) : outlineOf(peaks!, width)
+        const layers = opened < 1 && peaks ? between(outlineOf(peaks, width), whole, opened) : whole
+        drawColored(dimCanvas, width, height, layers, look.palette, onLight, true)
+        drawColored(brightCanvas, width, height, layers, look.palette, onLight, false)
+      } else if (peaks) {
+        // With tag colors to work with, the dim layer becomes a faded version of the
+        // same gradient (rather than a flat theme color) so the two layers read as
+        // "the track's own colors, dimmed" vs "lit up" instead of two unrelated hues.
+        const dimAlpha = tagColors.length > 0 ? 0.4 : 1
+        drawWaveform(dimCanvas, width, height, peaks, tagColors, themeColor('--waveform-dim'), dimAlpha, tagIntensity)
+        drawWaveform(brightCanvas, width, height, peaks, tagColors, themeColor('--screen-accent'), 1, tagIntensity, true)
+      }
       // The playhead is positioned in pixels, so re-place it for the new width
       // (matters while paused, when no frame loop is running to do it).
       if (!isDraggingRef.current) {
@@ -183,11 +258,29 @@ function WaveformPanel(): React.JSX.Element {
       }
     }
 
+    // A song that was just measured opens up from its outline.
+    let stopOpening = (): void => {}
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (look && levels && outlinedRef.current === look.palette && !calm) {
+      const start = performance.now()
+      opened = 0
+      stopOpening = startVisualLoop(() => {
+        const t = Math.min(1, (performance.now() - start) / OPEN_MS)
+        opened = 1 - (1 - t) ** 3
+        redraw()
+        if (t === 1) stopOpening()
+      })
+    }
+    outlinedRef.current = look && !levels ? look.palette : null
+
     redraw()
     const resizeObserver = new ResizeObserver(redraw)
     resizeObserver.observe(container)
-    return () => resizeObserver.disconnect()
-  }, [peaks, tagColors, tagIntensity, theme])
+    return () => {
+      stopOpening()
+      resizeObserver.disconnect()
+    }
+  }, [colors, look, levels, onLight, peaks, tagColors, tagIntensity, theme])
 
   // Playhead progress: updates the clip width every animation frame by reading the
   // audio engine directly, bypassing React state entirely — this is what keeps the
@@ -369,6 +462,7 @@ function WaveformPanel(): React.JSX.Element {
   return (
     <div
       className={`${styles.panel} ${isDrawingRange ? styles.panelDrawing : ''}`}
+      data-colored={look ? (onLight ? 'on light' : 'on dark') : undefined}
       ref={containerRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -378,8 +472,8 @@ function WaveformPanel(): React.JSX.Element {
       onContextMenu={(event) => event.preventDefault()}
     >
       {!currentTrack && <div className={styles.hint}>Select a track to see its waveform</div>}
-      {currentTrack && isLoading && <div className={styles.hint}>Generating waveform…</div>}
-      {currentTrack && failed && <div className={styles.hint}>Couldn't load this file's audio</div>}
+      {nothingYet && isLoading && <div className={styles.hint}>Generating waveform…</div>}
+      {nothingYet && failed && <div className={styles.hint}>Couldn't load this file's audio</div>}
       <canvas ref={dimCanvasRef} className={styles.canvasLayer} />
       <div ref={progressWrapRef} className={styles.progressWrap}>
         <canvas ref={brightCanvasRef} className={styles.canvasLayer} />
@@ -412,21 +506,49 @@ function WaveformPanel(): React.JSX.Element {
           <div className={styles.playheadHandle} />
         </div>
       )}
-      {currentTrack && tagColors.length > 0 && (
+      {currentTrack && (
         <div
-          className={`${styles.tagIntensityControl} ${isHovering ? styles.tagIntensityVisible : ''}`}
-          title={`Tag color strength: ${Math.round(tagIntensity * 100)}%`}
+          className={`${styles.colorControl} ${isHovering ? styles.colorControlVisible : ''}`}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
           onContextMenu={(e) => e.stopPropagation()}
         >
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round(tagIntensity * 100)}
-            onChange={(e) => setTagIntensity(Number(e.target.value) / 100)}
-          />
+          {look && levels && (
+            <span className={styles.legend}>
+              {layerColors(look.palette, onLight).map((color, i) => (
+                <span key={i}>
+                  <i style={{ background: color }} />
+                  {['Bass', 'Mids', 'Highs'][i]}
+                </span>
+              ))}
+            </span>
+          )}
+          {colors === 'tags' && tagColors.length > 0 && (
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(tagIntensity * 100)}
+              title={`Tag color strength: ${Math.round(tagIntensity * 100)}%`}
+              onChange={(e) => setTagIntensity(Number(e.target.value) / 100)}
+            />
+          )}
+          <span className={styles.colorChoice} role="group" aria-label="Waveform colors">
+            <button
+              aria-pressed={colors === 'cover'}
+              title="Bass, mids and highs, in the colors of the song's cover"
+              onClick={() => setColors('cover')}
+            >
+              Cover
+            </button>
+            <button
+              aria-pressed={colors === 'tags'}
+              title="The plain waveform, in the colors of the song's tags"
+              onClick={() => setColors('tags')}
+            >
+              Tags
+            </button>
+          </span>
         </div>
       )}
     </div>

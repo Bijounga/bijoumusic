@@ -74,6 +74,11 @@ const api = {
   listWaveformHashes: (): Promise<string[]> => ipcRenderer.invoke(IpcChannels.listWaveformHashes),
   saveWaveformPeaks: (contentHash: string, peaks: Float32Array): Promise<void> =>
     ipcRenderer.invoke(IpcChannels.saveWaveformPeaks, contentHash, peaks),
+  getSongLook: (contentHash: string): Promise<Uint8Array | null> =>
+    ipcRenderer.invoke(IpcChannels.getSongLook, contentHash),
+  listSongLooks: (): Promise<string[]> => ipcRenderer.invoke(IpcChannels.listSongLooks),
+  saveSongLook: (contentHash: string, look: Uint8Array): Promise<void> =>
+    ipcRenderer.invoke(IpcChannels.saveSongLook, contentHash, look),
   updateTrackDuration: (trackId: number, durationSeconds: number): Promise<void> =>
     ipcRenderer.invoke(IpcChannels.updateTrackDuration, trackId, durationSeconds),
   listTagGroups: (): Promise<TagGroup[]> => ipcRenderer.invoke(IpcChannels.listTagGroups),
@@ -177,6 +182,7 @@ const api = {
   windowToggleMaximize: (): Promise<void> => ipcRenderer.invoke(IpcChannels.windowToggleMaximize),
   windowClose: (): Promise<void> => ipcRenderer.invoke(IpcChannels.windowClose),
   windowIsMaximized: (): Promise<boolean> => ipcRenderer.invoke(IpcChannels.windowIsMaximized),
+  windowTallBar: (tall: boolean): void => ipcRenderer.send(IpcChannels.windowTallBar, tall),
   miniToggle: (): Promise<boolean> => ipcRenderer.invoke(IpcChannels.miniToggle),
   onMiniOpenChanged: (callback: (open: boolean) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, open: boolean): void => callback(open)

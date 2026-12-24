@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Track } from '@shared/types'
 import { usePlaybackStore } from '../../state/playbackStore'
-import { useTrackTagColors } from '../../hooks/useTrackTagColors'
+import { useMeterColors, type MeterColors } from '../../hooks/useMeterColors'
 import { mixColor, tagColorForSlot } from '../../lib/tagColors'
 import { audioEngine } from '../../audio/AudioEngine'
 import { useThemeStore } from '../../state/themeStore'
@@ -46,10 +46,11 @@ function hotColor(dim: string, tagColor: string, magnitude: number): string {
 
 /** Bucket the usable frequency range into SPECTRUM_BAR_COUNT bars, each the
  *  average of its slice of bins — raw per-bin bars at this width would be
- *  thinner than a pixel and read as noise. Each bar's color comes from the
- *  same tag color-wheel the reactive ring uses, always at full strength
- *  (blue fallback only when the track has no tags) — this doesn't fade via
- *  the waveform intensity slider, which is scoped to the waveform panel.
+ *  thinner than a pixel and read as noise. The bars run through the waveform's
+ *  colors, from bass to highs; where those come from the tags, they're always at
+ *  full strength (the theme's own color only when the track has no tags) — this
+ *  doesn't fade via the waveform intensity slider, which is scoped to the
+ *  waveform panel.
  *
  *  Both this and drawSpectrogramColumn read theme tokens fresh on every draw.
  *  While playing that's every frame; while paused the spectrum is drawn once,
@@ -68,7 +69,7 @@ function fitCanvas(canvas: HTMLCanvasElement): void {
   canvas.style.height = `${PANEL_HEIGHT}px`
 }
 
-function drawSpectrum(canvas: HTMLCanvasElement, data: Uint8Array | null, tagColors: string[]): void {
+function drawSpectrum(canvas: HTMLCanvasElement, data: Uint8Array | null, { colors, ends }: MeterColors): void {
   const dpr = window.devicePixelRatio || 1
   fitCanvas(canvas)
 
@@ -94,7 +95,7 @@ function drawSpectrum(canvas: HTMLCanvasElement, data: Uint8Array | null, tagCol
     // instead of the whole panel reading near-empty most of the time.
     const magnitude = Math.sqrt(sum / 255)
     const barHeight = Math.max(2, magnitude * PANEL_HEIGHT)
-    const color = tagColorForSlot(i, SPECTRUM_BAR_COUNT, tagColors, fallback)
+    const color = tagColorForSlot(i, SPECTRUM_BAR_COUNT, colors, fallback, ends)
     const x = i * (barWidth + BAR_GAP)
     const y = PANEL_HEIGHT - barHeight
 
@@ -109,14 +110,13 @@ function drawSpectrum(canvas: HTMLCanvasElement, data: Uint8Array | null, tagCol
 /** Draws one new column into the offscreen history buffer (integer pixels,
  *  scroll-safe — see SPECTROGRAM_BUFFER_WIDTH's note), then blits the whole
  *  buffer onto the visible canvas scaled to fit. Each frequency row's "hot"
- *  color comes from the same tag color-wheel as the spectrum bars, so the
- *  heatmap reads in the track's own tag colors instead of one flat accent —
- *  same always-full-strength rule as the other panels. */
+ *  color comes from the same colors as the spectrum bars, so the heatmap reads
+ *  in the track's own colors instead of one flat accent. */
 function drawSpectrogramColumn(
   visibleCanvas: HTMLCanvasElement,
   buffer: HTMLCanvasElement,
   data: Uint8Array | null,
-  tagColors: string[]
+  { colors, ends }: MeterColors
 ): void {
   const bufferCtx = buffer.getContext('2d')
   const visibleCtx = visibleCanvas.getContext('2d')
@@ -142,7 +142,7 @@ function drawSpectrogramColumn(
     const magnitude = Math.sqrt(sum / 255)
     // y=0 is the top (high frequencies) — walk the color wheel top-to-bottom
     // so it reads the same visual direction as the spectrum bars left-to-right.
-    const tagColor = tagColorForSlot(h - 1 - y, h, tagColors, fallback)
+    const tagColor = tagColorForSlot(h - 1 - y, h, colors, fallback, ends)
     bufferCtx.fillStyle = hotColor(dim, tagColor, magnitude)
     bufferCtx.fillRect(w - 1, y, 1, 1)
   }
@@ -155,8 +155,8 @@ function drawSpectrogramColumn(
 
 function AudioAnalyzerPanels({ track }: { track: Track | null }): React.JSX.Element | null {
   const isPlaying = usePlaybackStore((s) => s.isPlaying)
-  const tagColors = useTrackTagColors(track?.id)
-  const theme = useThemeStore((s) => s.theme)
+  const colors = useMeterColors(track, '--waveform-dim')
+  const theme = useThemeStore((s) => s.theme + s.tint)
   const spectrumRef = useRef<HTMLCanvasElement>(null)
   const spectrogramRef = useRef<HTMLCanvasElement>(null)
   const spectrogramBufferRef = useRef<HTMLCanvasElement | null>(null)
@@ -176,17 +176,17 @@ function AudioAnalyzerPanels({ track }: { track: Track | null }): React.JSX.Elem
   useEffect(() => {
     if (!track) return
     if (!isPlaying) {
-      if (spectrumRef.current) drawSpectrum(spectrumRef.current, null, tagColors)
+      if (spectrumRef.current) drawSpectrum(spectrumRef.current, null, colors)
       return
     }
     return startVisualLoop(() => {
       const data = audioEngine.getHiResFrequencyData()
-      if (spectrumRef.current) drawSpectrum(spectrumRef.current, data, tagColors)
+      if (spectrumRef.current) drawSpectrum(spectrumRef.current, data, colors)
       if (spectrogramRef.current && spectrogramBufferRef.current) {
-        drawSpectrogramColumn(spectrogramRef.current, spectrogramBufferRef.current, data, tagColors)
+        drawSpectrogramColumn(spectrogramRef.current, spectrogramBufferRef.current, data, colors)
       }
     })
-  }, [track, isPlaying, tagColors, theme])
+  }, [track, isPlaying, colors, theme])
 
   if (!track) return null
 

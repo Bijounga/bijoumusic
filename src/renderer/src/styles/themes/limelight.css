@@ -1,0 +1,151 @@
+/* The two themes that are lit by a scene. Every color comes from two hues: in Limelight from the
+   cover, in Worlds from the place. */
+html:is([data-theme='limelight'], [data-theme='worlds']) {
+  /* The hues and how colorful they are. litTheme.ts sets them. */
+  --h: 250;
+  --c: 0.1;
+  --h2: 300;
+  --c2: 0.12;
+  --ll-gloss: linear-gradient(180deg, rgb(255 255 255 / 0.26) 0%, rgb(255 255 255 / 0.1) 48%, rgb(255 255 255 / 0.03) 50%, rgb(255 255 255 / 0.1) 100%);
+  --ll-gloss-hover: linear-gradient(180deg, rgb(255 255 255 / 0.4) 0%, rgb(255 255 255 / 0.2) 48%, rgb(255 255 255 / 0.1) 50%, rgb(255 255 255 / 0.2) 100%);
+  --ll-edge: inset 0 1px 0 rgb(255 255 255 / 0.34), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.4);
+  --ll-dark: min(calc(var(--c) * 0.75), 0.1);
+  --ll-dark2: min(calc(var(--c2) * 0.75), 0.1);
+  --ll-fill: oklch(0.56 calc(var(--c) * 1.05) var(--h));
+  --ll-fill-top: oklch(0.7 calc(var(--c) * 1.05) var(--h));
+  --ll-fill-low: oklch(0.44 var(--c) var(--h));
+
+  --surface-0: oklch(0.15 0.02 var(--h2));
+  --surface-1: oklch(0.24 0.035 var(--h2) / 0.9);
+  --surface-2: oklch(0.56 min(var(--c), 0.14) var(--h) / 0.5);
+  --surface-3: oklch(0.62 var(--c) var(--h) / 0.34);
+  --modal-bg: oklch(0.23 0.035 var(--h2) / 0.98);
+  --border-subtle: rgb(255 255 255 / 0.09);
+
+  --text-primary: #fff;
+  --text-secondary: oklch(0.93 0.025 var(--h));
+  --text-disabled: oklch(0.88 0.03 var(--h));
+
+  --accent: rgb(var(--live-accent, 160, 200, 255));
+  --accent-rgb: var(--live-accent, 160, 200, 255);
+  --accent-strong: oklch(0.93 calc(var(--c) * 0.5) var(--h));
+  --accent-contrast: oklch(0.2 0.05 var(--h));
+
+  --error: #ff8a80;
+  --success: #6fe0a0;
+  --danger: #ff8a80;
+  --playhead: #fff;
+  --waveform-dim: rgba(255, 255, 255, 0.45);
+  --row-waveform-dim: rgba(255, 255, 255, 0.5);
+
+  --favorite-level-3: #ffd84a;
+  --favorite-level-2: #7fe08a;
+  --favorite-level-1: #ffb057;
+  --favorite-level-0: #b9bcc6;
+  --favorite-level-1-rgb: 255, 176, 87;
+  --volume-boost: #ffc56b;
+
+  --section-download: #fff; --section-library: #fff; --section-favorites: #fff; --section-energy: #fff;
+  --section-folders: #fff; --section-tags: #fff; --section-projects: #fff; --section-keybinds: #fff;
+
+  --font-ui: 'Inter Glass', 'Inter', -apple-system, 'Segoe UI Variable', system-ui, sans-serif;
+  --row-active-weight: 600;
+  --row-active-text-shadow: none;
+
+  --titlebar-bg: linear-gradient(180deg, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0));
+  --titlebar-border: transparent;
+  --titlebar-text: #fff;
+  --titlebar-text-shadow: 0 1px 4px rgb(0 0 0 / 0.7);
+  --titlebar-weight: 600;
+  --caption-top: 6px; --caption-width: 30px; --caption-close-width: 30px; --caption-height: 20px; --caption-gap: 6px; --caption-inset: 12px; --caption-radius: 10px;
+  --caption-border: transparent;
+  --caption-bg: var(--ll-gloss), rgb(0 0 0 / 0.45);
+  --caption-bg-hover: var(--ll-gloss-hover), rgb(0 0 0 / 0.45);
+  --caption-bg-active: rgb(0 0 0 / 0.6);
+  --caption-shadow: var(--ll-edge);
+  --caption-icon: #fff; --caption-icon-filter: none; --caption-stroke: 1.5;
+  --caption-close-border: transparent;
+  --caption-close-bg: var(--ll-gloss), rgb(0 0 0 / 0.45);
+  --caption-close-bg-hover: var(--ll-gloss), #d8443a;
+  --caption-close-bg-active: #b0281a;
+  --caption-close-shadow-hover: none; --caption-close-icon-hover: #fff;
+
+  --shadow-float: 0 18px 50px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  --app-backdrop: linear-gradient(180deg in oklch, oklch(0.4 var(--ll-dark) var(--h)), oklch(0.2 var(--ll-dark2) var(--h2)));
+
+  --pane-sidebar: oklch(0.19 0.035 var(--h2) / 0.56);
+  --pane-header: oklch(0.19 0.035 var(--h2) / 0.56);
+  --pane-list: oklch(0.17 0.03 var(--h2) / 0.52);
+  --pane-footer: transparent;
+  --pane-radius: 18px;
+
+  --control-bg: var(--ll-gloss), oklch(0.2 0.03 var(--h2) / 0.5);
+  --control-bg-hover: var(--ll-gloss-hover), oklch(0.3 0.05 var(--h2) / 0.6);
+  --control-border: transparent;
+  --control-shadow: var(--ll-edge);
+  --control-radius: 999px;
+  --bubble-bg: radial-gradient(ellipse 70% 44% at 50% 20%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.06) 90%, transparent), oklch(0.26 0.05 var(--h2) / 0.75);
+  --bubble-shadow: var(--ll-edge);
+  --bubble-radius: 50%;
+  --orb-bg: radial-gradient(ellipse 68% 42% at 50% 20%, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.1) 92%, transparent), radial-gradient(circle at 50% 108%, oklch(0.86 var(--c) var(--h)), transparent 58%), linear-gradient(180deg, var(--ll-fill-top), var(--ll-fill-low));
+  --orb-border: rgb(255 255 255 / 0.7);
+  --orb-shadow: 0 6px 18px rgb(0 0 0 / 0.5), 0 0 0 4px rgb(0 0 0 / 0.28), inset 0 -6px 12px rgb(0 0 0 / 0.18);
+  --orb-icon: #fff;
+  --well-shadow: inset 0 1px 4px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+
+  --screen-bg: transparent;
+  --screen-shadow: none;
+  --screen-text: #fff;
+  --screen-accent: var(--live-screen, #fff);
+  --waveform-shape: skyline;
+  --screen-accent-strong: #fff;
+  --screen-ring: rgb(0 0 0 / 0.5);
+  --analyzer-bar-dim: var(--live-ink, #23252e);
+  --analyzer-bg-dim: var(--live-ink, #23252e);
+  --screen-overlay: none;
+  --waveform-gloss-top: transparent; --waveform-gloss-mid: transparent; --waveform-gloss-shade: transparent; --waveform-gloss-glow: transparent;
+  --thumb-width: 16px; --thumb-height: 16px; --thumb-radius: 50%;
+  --thumb-bg: radial-gradient(ellipse 70% 45% at 50% 22%, #fff, transparent), var(--ll-fill);
+  --thumb-boost-bg: radial-gradient(ellipse 70% 45% at 50% 22%, #fff, transparent), #e08a2a;
+  --press-depth: 1px;
+  --disc-overlay: radial-gradient(ellipse 60% 38% at 34% 18%, rgb(255 255 255 / 0.4), transparent);
+}
+
+html[data-theme='limelight'] [data-app-shell] { gap: 10px; padding: 4px 10px 10px; }
+html[data-theme='limelight'] [data-pane] { border: 0; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.13), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 10px 30px rgb(0 0 0 / 0.3); }
+
+/* The bottom of the window is open: the scene runs from edge to edge, with the player on the water. */
+html[data-theme='limelight'] [data-pane='footer'] { margin: 0 -10px -10px; border-radius: 0; box-shadow: none; }
+html[data-theme='limelight'] [data-screen] { position: relative; height: clamp(190px, 26vh, 400px); border: 0; border-radius: 0; }
+html:is([data-theme='limelight'], [data-theme='worlds'])[data-scene='on'] [data-screen] canvas { visibility: hidden; }
+html:is([data-theme='limelight'], [data-theme='worlds'])[data-scene='on'] [data-screen] [class*='playhead_'] { opacity: 0; }
+
+/* The playing song is a lit gel bar. */
+html:is([data-theme='limelight'], [data-theme='worlds']) [data-pane='list'] [class*='rowActive'] {
+  background: linear-gradient(180deg, oklch(0.6 min(var(--c), 0.15) var(--h) / 0.85), oklch(0.5 min(var(--c), 0.15) var(--h) / 0.85) 49%, oklch(0.42 min(var(--c), 0.14) var(--h) / 0.85) 51%, oklch(0.5 min(var(--c), 0.15) var(--h) / 0.85));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  --text-secondary: #fff;
+  --text-disabled: #fff;
+  --accent-strong: #fff;
+}
+/* The playing row has the song's own color, and so does its waveform: a dark screen between the two. */
+html:is([data-theme='limelight'], [data-theme='worlds']) [data-pane='list'] [class*='rowActive'] [class*='rowWaveformCanvas'] {
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.42);
+  box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.42);
+}
+html:is([data-theme='limelight'], [data-theme='worlds']) [class*='rowSelected']:not([class*='rowActive']) { box-shadow: inset 0 0 0 1.5px rgb(var(--live-accent, 160, 200, 255)); }
+
+/* Tags: solid gel pills in each tag's own color. */
+html:is([data-theme='limelight'], [data-theme='worlds']) [class*='tagPill_'] {
+  border-color: transparent;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.05) 50%, transparent 51%), oklch(from var(--pill-color) 0.455 c h);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2), 0 1px 3px rgb(0 0 0 / 0.35);
+  color: #fff;
+}
+
+/* Menus lie on top of the scene, so nothing may shine through them. */
+html:is([data-theme='limelight'], [data-theme='worlds']) :is([class*='_popover_'], [class*='_dropdown_'], [class*='_menu_']):not([aria-label='Visuals'] *) { background: var(--modal-bg); }
+
+/* While Visuals is open that is the picture, and the waveform is just a strip under it. */
+html[data-theme='limelight'][data-scene='off'] [data-screen] { height: 116px; }

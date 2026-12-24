@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { MiniPlayerState, Track } from '@shared/types'
+import { themeColors } from '../nowplaying/litTheme'
 import { usePlaybackStore } from '../state/playbackStore'
 import { useThemeStore } from '../state/themeStore'
 import { useTransportControls } from './useTransportControls'
@@ -12,6 +13,7 @@ function snapshot(): MiniPlayerState {
     currentTime: s.currentTime,
     duration: s.duration,
     theme: useThemeStore.getState().theme,
+    colors: themeColors(),
     volume: s.volume
   }
 }
@@ -52,7 +54,7 @@ export function useMiniPlayerBridge(visibleTracks: Track[]): void {
           }
         }),
         useThemeStore.subscribe((state, prev) => {
-          if (state.theme !== prev.theme) window.api.miniSendState(snapshot())
+          if (state.theme !== prev.theme || state.tint !== prev.tint) window.api.miniSendState(snapshot())
         })
       )
     })

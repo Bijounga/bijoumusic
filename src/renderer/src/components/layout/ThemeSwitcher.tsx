@@ -1,4 +1,4 @@
-import { useThemeStore, type ThemeId } from '../../state/themeStore'
+import { isThemeId, useThemeStore, type ThemeId } from '../../state/themeStore'
 import { isGlassTheme } from '../../lib/glass'
 import GlassSettings from './GlassSettings'
 import styles from './ThemeSwitcher.module.css'
@@ -12,9 +12,11 @@ const THEME_LABELS: Record<ThemeId, string> = {
   'y2k-chrome': 'Y2K Chrome',
   'liquid-glass': 'Liquid Glass',
   'liquid-glass-dark': 'Liquid Glass Dark',
+  limelight: 'Limelight',
   'soft-3d': 'Soft 3D',
   'soft-3d-dark': 'Soft 3D Dark',
-  'techno-flat': 'Techno Flat'
+  'techno-flat': 'Techno Flat',
+  worlds: 'Worlds'
 }
 
 function ThemeSwitcher(): React.JSX.Element {
@@ -25,7 +27,7 @@ function ThemeSwitcher(): React.JSX.Element {
     <div className={styles.group}>
       {isGlassTheme(theme) && <GlassSettings />}
       <select className={styles.select} value={theme} onChange={(e) => setTheme(e.target.value as ThemeId)} title="Theme">
-        {(Object.keys(THEME_LABELS) as ThemeId[]).map((id) => (
+        {Object.keys(THEME_LABELS).filter(isThemeId).map((id) => (
           <option key={id} value={id}>
             {THEME_LABELS[id]}
           </option>

@@ -1,7 +1,8 @@
 import { smooth } from './color'
 import { rgba, type Live } from './live'
 import { fitText, twoLines } from './poster'
-import { SLICES, bpmText, clock, levelBetween } from './song'
+import { SLICES, levelBetween } from '../audio/songLevels'
+import { bpmText, clock } from './song'
 
 const SANS = '"Segoe UI",Inter,system-ui,sans-serif'
 const MONO = 'Consolas,Menlo,monospace'

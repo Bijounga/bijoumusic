@@ -1,0 +1,55 @@
+/* Worlds: every mood is a place of its own (components/worlds, worlds/). It shares its colors and
+   materials with Limelight (limelight.css); this is what is different. */
+html[data-theme='worlds'] {
+  --gel: linear-gradient(180deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.1) 49%, transparent 51%, rgb(255 255 255 / 0.1)), oklch(0.43 min(var(--c), 0.14) var(--h));
+  --gel-edge: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 3px 10px rgb(0 0 0 / 0.4);
+  --pane-sidebar: oklch(0.17 0.03 var(--h2) / 0.6);
+  --pane-list: oklch(0.17 0.03 var(--h2) / 0.6);
+  /* These lie right on the picture, and some of the places are bright. */
+  --control-bg: var(--ll-gloss), oklch(0.2 0.04 var(--h) / 0.72);
+  --control-bg-hover: var(--ll-gloss-hover), oklch(0.28 0.06 var(--h) / 0.78);
+  --surface-2: oklch(0.48 min(var(--c), 0.14) var(--h) / 0.6);
+  --text-secondary: oklch(0.96 0.018 var(--h));
+  --text-disabled: oklch(0.93 0.025 var(--h));
+  --accent-strong: oklch(0.96 calc(var(--c) * 0.35) var(--h));
+  /* Menus and windows in the place's own color, deep enough for white text. */
+  --modal-bg: oklch(0.27 min(calc(var(--c) * 0.55), 0.065) var(--h) / 0.985);
+}
+
+html[data-theme='worlds'] [data-pane='list'] [class*='rowActive'] {
+  background: linear-gradient(180deg, oklch(0.52 min(var(--c), 0.14) var(--h) / 0.9), oklch(0.44 min(var(--c), 0.14) var(--h) / 0.9) 49%, oklch(0.38 min(var(--c), 0.13) var(--h) / 0.9) 51%, oklch(0.44 min(var(--c), 0.14) var(--h) / 0.9));
+}
+
+/* The window's own buttons float over the picture, in line with the search. */
+html[data-theme='worlds'] [data-titlebar] {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  height: 56px;
+  align-items: center;
+  background: none;
+  border: 0;
+  -webkit-app-region: no-drag;
+}
+
+html[data-theme='worlds'] [data-titlebar] > img,
+html[data-theme='worlds'] [data-titlebar] > span {
+  display: none;
+}
+
+html[data-theme='worlds'] [data-titlebar] > div {
+  align-self: center;
+  margin-top: 4px;
+}
+
+html[data-theme='worlds'] :is([data-pane='list'], [data-pane='sidebar']) {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.28), 0 14px 40px rgb(0 0 0 / 0.34);
+}
+
+/* The visuals cover the places and the list, up to the bar on top. */
+html[data-theme='worlds'] [data-app-shell] > section[aria-label='Visuals'] {
+  grid-area: 2 / 1 / 4 / -1;
+  margin: 0 16px;
+  --pane-radius: 18px;
+}

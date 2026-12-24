@@ -18,7 +18,7 @@ const HEIGHT = 116
 
 let mainWindow: BrowserWindow | null = null
 let miniWindow: BrowserWindow | null = null
-let lastState: MiniPlayerState = { track: null, isPlaying: false, currentTime: 0, duration: 0, theme: 'dark', volume: 0.8 }
+let lastState: MiniPlayerState = { track: null, isPlaying: false, currentTime: 0, duration: 0, theme: 'dark', colors: {}, volume: 0.8 }
 
 function savedBounds(): Rectangle | null {
   try {

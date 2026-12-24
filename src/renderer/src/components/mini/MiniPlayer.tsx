@@ -17,6 +17,7 @@ function MiniPlayer(): React.JSX.Element {
     currentTime: 0,
     duration: 0,
     theme: '',
+    colors: {},
     volume: 0.8
   })
   const art = useAlbumArt(state.track)
@@ -30,6 +31,11 @@ function MiniPlayer(): React.JSX.Element {
   useEffect(() => {
     if (state.theme) document.documentElement.dataset.theme = state.theme
   }, [state.theme])
+  const colors = JSON.stringify(state.colors)
+  useEffect(() => {
+    for (const [name, value] of Object.entries(state.colors)) document.documentElement.style.setProperty(name, value)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colors])
 
   const fraction = state.duration > 0 ? Math.min(1, state.currentTime / state.duration) : 0
   const send = window.api.miniSendCommand

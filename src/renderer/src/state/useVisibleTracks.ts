@@ -11,6 +11,8 @@ import { useDuplicateStore } from './duplicateStore'
 import { useSimilarityStore } from './similarityStore'
 import { useSearchBlacklistStore } from './searchBlacklistStore'
 import type { Track } from '@shared/types'
+import { moodTags } from '../worlds/moods'
+import { WORLDS } from './themeStore'
 
 const compareText = new Intl.Collator().compare
 const byFolder = (a: Track, b: Track): number => compareText(a.folderPath, b.folderPath) || compareText(a.filename, b.filename)
@@ -55,11 +57,13 @@ export function useVisibleTracks(): Track[] {
   const activeView = useFilterStore((s) => s.activeView)
   const selectedFolder = useFilterStore((s) => s.selectedFolder)
   const selectedTagIds = useFilterStore((s) => s.selectedTagIds)
+  const withoutMood = useFilterStore((s) => s.withoutMood)
   const selectedFavoriteLevel = useFilterStore((s) => s.selectedFavoriteLevel)
   const selectedEnergyLevels = useFilterStore((s) => s.selectedEnergyLevels)
   const searchQuery = useFilterStore((s) => s.searchQuery)
   const trackTags = useTagStore((s) => s.trackTags)
   const tagNamesById = useTagStore((s) => s.tags)
+  const tagGroups = useTagStore((s) => s.groups)
   const ratings = useRatingStore((s) => s.ratings)
   const aliasesByTrack = useAliasStore((s) => s.aliasesByTrack)
   const recentlyPlayedIds = useRecentActivityStore((s) => s.recentlyPlayedIds)
@@ -122,6 +126,11 @@ export function useVisibleTracks(): Track[] {
           if (!tags) return false
           return selectedTagIds.every((tagId) => tags.has(tagId))
         })
+      }
+
+      if (WORLDS && withoutMood) {
+        const moods = new Set(moodTags(tagGroups, tagNamesById).map((t) => t.id))
+        result = result.filter((t) => ![...(trackTags.get(t.id) ?? [])].some((id) => moods.has(id)))
       }
 
       if (selectedFavoriteLevel !== null) {
@@ -208,6 +217,9 @@ export function useVisibleTracks(): Track[] {
     trackById,
     selectedFolder,
     selectedTagIds,
+    withoutMood,
+    tagGroups,
+    tagNamesById,
     selectedFavoriteLevel,
     selectedEnergyLevels,
     searchQuery,

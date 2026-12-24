@@ -20,6 +20,11 @@
   display: contents;
 }
 
+/* Only a grouping for where the tools have more room than here (see SongTools). */
+.toolGroup {
+  display: contents;
+}
+
 @media (max-width: 1600px) {
   .bar {
     flex-wrap: wrap;

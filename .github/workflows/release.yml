@@ -43,6 +43,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # electron-builder leaves its files out, without failing, once a release is more
+      # than two hours old. A long wait for a Mac runner is enough for that (v0.2.19
+      # went out without its Mac files), so whatever is missing is added here.
+      - name: Make sure the Mac files are on the release
+        if: matrix.os == 'macos-latest'
+        run: |
+          have=$(gh release view "${{ github.ref_name }}" --json assets --jq '.assets[].name')
+          for file in dist/*.dmg dist/*.zip dist/*.blockmap dist/latest-mac.yml; do
+            [ -e "$file" ] || continue
+            grep -qxF "$(basename "$file")" <<< "$have" || gh release upload "${{ github.ref_name }}" "$file"
+          done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   # The two Adobe Premiere panels, attached to every release as their own zips so
   # they can be downloaded without cloning the repo. They keep the same file name
   # every release, so ".../releases/latest/download/<name>.zip" is always current.

@@ -5,6 +5,8 @@ import { useFilterStore } from '../state/filterStore'
 import { useKeybindStore } from '../state/keybindStore'
 import { useSelectionStore } from '../state/selectionStore'
 import { useNowPlayingStore } from '../state/nowPlayingStore'
+import { WORLDS, useThemeStore } from '../state/themeStore'
+import { useWorldsStore } from '../worlds/worldsStore'
 
 const SEEK_STEP_SECONDS = 5
 
@@ -50,7 +52,8 @@ export function useKeyboardShortcuts(visibleTracks: Track[]): void {
 
       if (event.code === 'Backspace') {
         event.preventDefault()
-        setSelectedFolder(null)
+        if (WORLDS && useThemeStore.getState().theme === 'worlds') useWorldsStore.getState().goHome()
+        else setSelectedFolder(null)
         return
       }
 

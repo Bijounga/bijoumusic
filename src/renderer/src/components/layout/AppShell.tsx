@@ -39,6 +39,9 @@ import ProjectsSidebarSection from '../projects/ProjectsSidebarSection'
 import KeybindsSection from './KeybindsSection'
 import DownloadModal from '../download/DownloadModal'
 import BuildUpsModal from '../tags/BuildUpsModal'
+import WorldsShell from '../worlds/WorldsShell'
+import { WORLDS, useThemeStore } from '../../state/themeStore'
+import { useWorldsStore } from '../../worlds/worldsStore'
 import ReactiveVisualizer from '../player/ReactiveVisualizer'
 import AudioAnalyzerPanels from '../player/AudioAnalyzerPanels'
 import SidebarSection from './SidebarSection'
@@ -56,6 +59,7 @@ const AUTO_RESCAN_INTERVAL_MS = 15 * 60 * 1000
 function hasAnyFilterActive(
   selectedFolder: unknown,
   selectedTagIds: unknown[],
+  withoutMood: boolean,
   selectedFavoriteLevel: unknown,
   selectedEnergyLevels: unknown[],
   searchQuery: string,
@@ -68,6 +72,7 @@ function hasAnyFilterActive(
   return (
     selectedFolder !== null ||
     selectedTagIds.length > 0 ||
+    withoutMood ||
     selectedFavoriteLevel !== null ||
     selectedEnergyLevels.length > 0 ||
     searchQuery.trim().length > 0 ||
@@ -125,6 +130,8 @@ function AppShell(): React.JSX.Element {
 
   const currentTrack = usePlaybackStore((s) => s.currentTrack)
   const playTrack = usePlaybackStore((s) => s.playTrack)
+  const theme = useThemeStore((s) => s.theme)
+  const lit = theme === 'limelight'
   const visualsOpen = useNowPlayingStore((s) => s.isOpen) && currentTrack !== null
   // Kept in place behind the visuals, so the list is where it was afterwards.
   const covered = visualsOpen ? styles.covered : ''
@@ -190,9 +197,11 @@ function AppShell(): React.JSX.Element {
     })
   }, [loadInitial, loadTags, loadRatings, loadAliases, loadProjects, loadBookmarks])
 
+  const withoutMood = useFilterStore((s) => s.withoutMood)
   const anyFilterActive = hasAnyFilterActive(
     selectedFolder,
     selectedTagIds,
+    withoutMood,
     selectedFavoriteLevel,
     selectedEnergyLevels,
     searchQuery,
@@ -203,141 +212,241 @@ function AppShell(): React.JSX.Element {
     maxBpm
   )
 
+  // In the lit theme the disc, its ring and the meters are part of the scene behind the waveform.
+  const gear = (
+    <>
+      <AudioAnalyzerPanels track={currentTrack} />
+      <ReactiveVisualizer track={currentTrack} />
+    </>
+  )
+  const sidebar = (
+    <div className={styles.sidebar}>
+      <UpdateBadge />
+      <SyncBadge />
+      <PremiereExtBadge />
+      <SidebarSection title="Download" accentColor="var(--section-download)" storageKey="download">
+        <button className={styles.textButton} onClick={() => setShowDownloadModal(true)}>
+          Download from URL…
+        </button>
+      </SidebarSection>
+
+      <SidebarSection title="Library" accentColor="var(--section-library)" storageKey="library">
+        <div
+          className={`${styles.sidebarItem} ${activeView === 'recentlyPlayed' ? styles.sidebarItemActive : ''}`}
+          onClick={() => {
+            setActiveView('recentlyPlayed')
+            void loadRecentlyPlayed()
+          }}
+        >
+          Recently Played
+        </div>
+        <div
+          className={`${styles.sidebarItem} ${activeView === 'mostUsed' ? styles.sidebarItemActive : ''}`}
+          onClick={() => {
+            setActiveView('mostUsed')
+            void loadMostUsed()
+          }}
+        >
+          Most Used
+        </div>
+        <div
+          className={`${styles.sidebarItem} ${activeView === 'duplicates' ? styles.sidebarItemActive : ''}`}
+          onClick={() => {
+            setActiveView('duplicates')
+            void loadDuplicates()
+          }}
+        >
+          Duplicates
+        </div>
+      </SidebarSection>
+
+      <SidebarSection title="Favorites" accentColor="var(--section-favorites)" storageKey="favorites">
+        <FavoritesSidebarSection />
+      </SidebarSection>
+
+      <SidebarSection title="Energy" accentColor="var(--section-energy)" storageKey="energy">
+        <EnergySidebarSection />
+      </SidebarSection>
+
+      <SidebarSection
+        title="Tags"
+        accentColor="var(--section-tags)"
+        storageKey="tags"
+        extra={
+          <button
+            className={styles.textButton}
+            title="Finds songs that build up and lets you tag them"
+            onClick={() => setShowBuildUps(true)}
+          >
+            Find builds…
+          </button>
+        }
+      >
+        <TagSidebarSection />
+      </SidebarSection>
+
+      <SidebarSection title="Projects" accentColor="var(--section-projects)" storageKey="projects">
+        <ProjectsSidebarSection />
+      </SidebarSection>
+
+      <SidebarSection
+        title="Folders"
+        accentColor="var(--section-folders)"
+        storageKey="folders"
+        extra={
+          <button className={styles.textButton} onClick={() => addFolder()} disabled={isScanning}>
+            + Add
+          </button>
+        }
+      >
+        {libraryRoots.length > 0 && (
+          <>
+            <input
+              className={styles.folderSearchInput}
+              placeholder="Find a folder…"
+              value={folderSearchQuery}
+              spellCheck={false}
+              onChange={(e) => setFolderSearchQuery(e.target.value)}
+            />
+            <div
+              className={`${styles.sidebarItem} ${selectedFolder === null ? styles.sidebarItemActive : ''}`}
+              onClick={() => {
+                setSelectedFolder(null)
+                if (WORLDS) useWorldsStore.getState().showList()
+              }}
+            >
+              All ({tracks.length})
+            </div>
+          </>
+        )}
+        <FolderTree
+          nodes={filteredFolderTree}
+          collapseSignal={collapseSignal}
+          isFiltered={folderSearchQuery.trim().length > 0}
+        />
+        {libraryRoots.length > 0 && (
+          <div className={styles.folderActions}>
+            <button className={styles.textButton} disabled={isScanning} onClick={() => rescanAll()}>
+              Rescan
+            </button>
+            <button className={styles.textButton} onClick={() => setCollapseSignal((n) => n + 1)}>
+              Collapse all
+            </button>
+          </div>
+        )}
+      </SidebarSection>
+
+      <SidebarSection title="Keybinds" accentColor="var(--section-keybinds)" storageKey="keybinds">
+        <KeybindsSection folderTree={folderTree} />
+      </SidebarSection>
+    </div>
+  )
+  const search = (
+    <input
+      className={styles.searchInput}
+      placeholder="Search tracks, tags, aliases…"
+      value={searchQuery}
+      spellCheck={false}
+      onChange={(e) => setSearchQuery(e.target.value)}
+    />
+  )
+  const filters = (
+    <>
+      <TagFilterSearch />
+      <DurationFilterControl />
+      <BpmFilterControl />
+      <SearchBlacklistControl folderTree={folderTree} />
+    </>
+  )
+  const status = (
+    <>
+      <ScanStatus />
+      {scanError && <span className={styles.scanError}>{scanError}</span>}
+      {loadError && <span className={styles.scanError}>Couldn't load your library: {loadError}</span>}
+      {tagImportNote && <span className={styles.scanStatus}>{tagImportNote}</span>}
+    </>
+  )
+  const sort = (
+    <div className={styles.sortControl} title={activeView !== 'library' ? 'Sort only applies to library browsing' : undefined}>
+      <select
+        className={styles.sortSelect}
+        value={sortBy}
+        disabled={activeView !== 'library'}
+        onChange={(e) => setSortBy(e.target.value as SortBy)}
+      >
+        <option value="folder">Folder</option>
+        <option value="name">Name</option>
+        <option value="recentlyAdded">Recently added</option>
+        <option value="bpm">BPM</option>
+      </select>
+      <button
+        className={styles.sortDirectionBtn}
+        disabled={activeView !== 'library'}
+        onClick={() => toggleSortDirection()}
+        aria-label={sortDirection === 'asc' ? 'Ascending' : 'Descending'}
+        title={sortDirection === 'asc' ? 'Ascending' : 'Descending'}
+      >
+        {sortDirection === 'asc' ? '↑' : '↓'}
+      </button>
+    </div>
+  )
+  const list = isLoadingInitial ? (
+    <div className={styles.emptyHint}>Loading your library…</div>
+  ) : loadError ? (
+    <div className={styles.emptyHint}>Couldn't load your library — see the error above</div>
+  ) : tracks.length === 0 && !isScanning ? (
+    <div className={styles.emptyHint}>
+      {disabledFolders.length > 0
+        ? 'Every folder with songs is turned off — turn one on in the sidebar'
+        : 'No library scanned yet — click “+ Add” to pick a folder'}
+    </div>
+  ) : (
+    <TrackList
+      tracks={visibleTracks}
+      activeTrackId={currentTrack?.id ?? null}
+      onSelectTrack={(track) => playTrack(track)}
+    />
+  )
+  const dialogs = (
+    <>
+      {showBuildUps && <BuildUpsModal onClose={() => setShowBuildUps(false)} />}
+      {showDownloadModal && (
+        <DownloadModal folderTree={folderTree} onClose={() => setShowDownloadModal(false)} />
+      )}
+    </>
+  )
+
+  if (WORLDS && theme === 'worlds') {
+    return (
+      <>
+        <PlaybackBoundaryWatcher visibleTracks={visibleTracks} />
+        <WorldsShell
+          sidebar={sidebar}
+          search={search}
+          filters={filters}
+          status={status}
+          sort={sort}
+          list={list}
+          visibleTracks={visibleTracks}
+          anyFilterActive={anyFilterActive}
+          onClearFilters={clearAllFilters}
+          visuals={visualsOpen ? <NowPlayingView track={currentTrack} visibleTracks={visibleTracks} /> : null}
+        />
+        {dialogs}
+      </>
+    )
+  }
+
   return (
     <div className={styles.shell} data-app-shell>
       <PlaybackBoundaryWatcher visibleTracks={visibleTracks} />
       <aside className={`${styles.sidebarPane} ${covered}`} data-pane="sidebar">
-      <div className={styles.sidebar}>
-        <UpdateBadge />
-        <SyncBadge />
-        <PremiereExtBadge />
-        <SidebarSection title="Download" accentColor="var(--section-download)" storageKey="download">
-          <button className={styles.textButton} onClick={() => setShowDownloadModal(true)}>
-            Download from URL…
-          </button>
-        </SidebarSection>
-
-        <SidebarSection title="Library" accentColor="var(--section-library)" storageKey="library">
-          <div
-            className={`${styles.sidebarItem} ${activeView === 'recentlyPlayed' ? styles.sidebarItemActive : ''}`}
-            onClick={() => {
-              setActiveView('recentlyPlayed')
-              void loadRecentlyPlayed()
-            }}
-          >
-            Recently Played
-          </div>
-          <div
-            className={`${styles.sidebarItem} ${activeView === 'mostUsed' ? styles.sidebarItemActive : ''}`}
-            onClick={() => {
-              setActiveView('mostUsed')
-              void loadMostUsed()
-            }}
-          >
-            Most Used
-          </div>
-          <div
-            className={`${styles.sidebarItem} ${activeView === 'duplicates' ? styles.sidebarItemActive : ''}`}
-            onClick={() => {
-              setActiveView('duplicates')
-              void loadDuplicates()
-            }}
-          >
-            Duplicates
-          </div>
-        </SidebarSection>
-
-        <SidebarSection title="Favorites" accentColor="var(--section-favorites)" storageKey="favorites">
-          <FavoritesSidebarSection />
-        </SidebarSection>
-
-        <SidebarSection title="Energy" accentColor="var(--section-energy)" storageKey="energy">
-          <EnergySidebarSection />
-        </SidebarSection>
-
-        <SidebarSection
-          title="Tags"
-          accentColor="var(--section-tags)"
-          storageKey="tags"
-          extra={
-            <button
-              className={styles.textButton}
-              title="Finds songs that build up and lets you tag them"
-              onClick={() => setShowBuildUps(true)}
-            >
-              Find builds…
-            </button>
-          }
-        >
-          <TagSidebarSection />
-        </SidebarSection>
-
-        <SidebarSection title="Projects" accentColor="var(--section-projects)" storageKey="projects">
-          <ProjectsSidebarSection />
-        </SidebarSection>
-
-        <SidebarSection
-          title="Folders"
-          accentColor="var(--section-folders)"
-          storageKey="folders"
-          extra={
-            <button className={styles.textButton} onClick={() => addFolder()} disabled={isScanning}>
-              + Add
-            </button>
-          }
-        >
-          {libraryRoots.length > 0 && (
-            <>
-              <input
-                className={styles.folderSearchInput}
-                placeholder="Find a folder…"
-                value={folderSearchQuery}
-                spellCheck={false}
-                onChange={(e) => setFolderSearchQuery(e.target.value)}
-              />
-              <div
-                className={`${styles.sidebarItem} ${selectedFolder === null ? styles.sidebarItemActive : ''}`}
-                onClick={() => setSelectedFolder(null)}
-              >
-                All ({tracks.length})
-              </div>
-            </>
-          )}
-          <FolderTree
-            nodes={filteredFolderTree}
-            collapseSignal={collapseSignal}
-            isFiltered={folderSearchQuery.trim().length > 0}
-          />
-          {libraryRoots.length > 0 && (
-            <div className={styles.folderActions}>
-              <button className={styles.textButton} disabled={isScanning} onClick={() => rescanAll()}>
-                Rescan
-              </button>
-              <button className={styles.textButton} onClick={() => setCollapseSignal((n) => n + 1)}>
-                Collapse all
-              </button>
-            </div>
-          )}
-        </SidebarSection>
-
-        <SidebarSection title="Keybinds" accentColor="var(--section-keybinds)" storageKey="keybinds">
-          <KeybindsSection folderTree={folderTree} />
-        </SidebarSection>
-      </div>
+        {sidebar}
       </aside>
 
       <div className={`${styles.search} ${covered}`} data-pane="header">
-        <input
-          className={styles.searchInput}
-          placeholder="Search tracks, tags, aliases…"
-          value={searchQuery}
-          spellCheck={false}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-        <TagFilterSearch />
-        <DurationFilterControl />
-        <BpmFilterControl />
-        <SearchBlacklistControl folderTree={folderTree} />
+        {search}
+        {filters}
         {selectedTagIds.length > 0 && (
           <div className={styles.activeTagChips}>
             {selectedTagIds.map((tagId) => {
@@ -359,10 +468,7 @@ function AppShell(): React.JSX.Element {
             Clear all filters
           </span>
         )}
-        <ScanStatus />
-        {scanError && <span className={styles.scanError}>{scanError}</span>}
-        {loadError && <span className={styles.scanError}>Couldn't load your library: {loadError}</span>}
-        {tagImportNote && <span className={styles.scanStatus}>{tagImportNote}</span>}
+        {status}
 
         {tracks.length > 0 && (
           <span className={styles.songCount}>
@@ -371,54 +477,12 @@ function AppShell(): React.JSX.Element {
               : `${visibleTracks.length.toLocaleString()} of ${tracks.length.toLocaleString()} songs`}
           </span>
         )}
-        <div className={styles.sortControl} title={activeView !== 'library' ? 'Sort only applies to library browsing' : undefined}>
-          <select
-            className={styles.sortSelect}
-            value={sortBy}
-            disabled={activeView !== 'library'}
-            onChange={(e) => setSortBy(e.target.value as SortBy)}
-          >
-            <option value="folder">Folder</option>
-            <option value="name">Name</option>
-            <option value="recentlyAdded">Recently added</option>
-            <option value="bpm">BPM</option>
-          </select>
-          <button
-            className={styles.sortDirectionBtn}
-            disabled={activeView !== 'library'}
-            onClick={() => toggleSortDirection()}
-            aria-label={sortDirection === 'asc' ? 'Ascending' : 'Descending'}
-            title={sortDirection === 'asc' ? 'Ascending' : 'Descending'}
-          >
-            {sortDirection === 'asc' ? '↑' : '↓'}
-          </button>
-        </div>
+        {sort}
       </div>
 
       <main className={`${styles.list} ${covered}`} data-pane="list">
-        {isLoadingInitial ? (
-          <div className={styles.emptyHint}>Loading your library…</div>
-        ) : loadError ? (
-          <div className={styles.emptyHint}>Couldn't load your library — see the error above</div>
-        ) : tracks.length === 0 && !isScanning ? (
-          <div className={styles.emptyHint}>
-            {disabledFolders.length > 0
-              ? 'Every folder with songs is turned off — turn one on in the sidebar'
-              : 'No library scanned yet — click “+ Add” to pick a folder'}
-          </div>
-        ) : (
-          <TrackList
-            tracks={visibleTracks}
-            activeTrackId={currentTrack?.id ?? null}
-            onSelectTrack={(track) => playTrack(track)}
-          />
-        )}
-        {!visualsOpen && (
-          <>
-            <AudioAnalyzerPanels track={currentTrack} />
-            <ReactiveVisualizer track={currentTrack} />
-          </>
-        )}
+        {list}
+        {!visualsOpen && !lit && gear}
       </main>
 
       {visualsOpen && (
@@ -428,7 +492,7 @@ function AppShell(): React.JSX.Element {
       )}
 
       <footer className={styles.nowPlaying} data-pane="footer">
-        <div className={styles.waveformArea}>
+        <div className={styles.waveformArea} data-screen>
           <WaveformPanel />
         </div>
         <div className={styles.transportRow}>
@@ -437,10 +501,7 @@ function AppShell(): React.JSX.Element {
         </div>
       </footer>
 
-      {showBuildUps && <BuildUpsModal onClose={() => setShowBuildUps(false)} />}
-      {showDownloadModal && (
-        <DownloadModal folderTree={folderTree} onClose={() => setShowDownloadModal(false)} />
-      )}
+      {dialogs}
     </div>
   )
 }

@@ -1,17 +1,9 @@
 import type { Track } from '@shared/types'
+import { levelsOf, type Levels } from '../audio/songLevels'
+import { savedLook } from '../audio/songLook'
+import { loadImage } from '../lib/loadImage'
 import { css, palette, toLch, clamp, type Palette } from './color'
 import { isMood } from './visuals'
-
-/** How many slices a song's measured levels are kept in. */
-export const SLICES = 2000
-
-/** The song's own bass, mids and highs from start to end. */
-export interface Levels {
-  /** Running totals of the squared level per band (low, mid, high), so any stretch is one subtraction. */
-  totals: [Float64Array, Float64Array, Float64Array]
-  /** How loud its loudest parts are. */
-  top: number
-}
 
 /** Everything the visuals know about a song. */
 export interface StageSong {
@@ -79,17 +71,6 @@ export function printTitle(filename: string): string {
   const cut = best.slice(0, 40)
   const space = cut.lastIndexOf(' ')
   return space > 16 ? cut.slice(0, space) : cut
-}
-
-function loadImage(url: string | null): Promise<HTMLImageElement | null> {
-  if (!url) return Promise.resolve(null)
-  const image = new Image()
-  image.src = url
-  // A broken cover counts as no cover.
-  return image.decode().then(
-    () => (image.naturalWidth > 0 ? image : null),
-    () => null
-  )
 }
 
 /** A simple cover in the song's own colors, so every visual has a picture to work with. */
@@ -167,7 +148,7 @@ function netOf(image: HTMLImageElement): string[] {
 }
 
 export async function buildSong(track: Track, tags: string[], bpm: number | null, art: string | null): Promise<StageSong> {
-  const image = await loadImage(art)
+  const [image, look] = await Promise.all([loadImage(art), savedLook(track)])
   const title = printTitle(track.filename)
   const colors = palette(image, track.id)
   const cover = image ?? drawnCover(title, colors)
@@ -183,91 +164,7 @@ export async function buildSong(track: Track, tags: string[], bpm: number | null
     palette: colors,
     ...study(cover),
     net: image ? netOf(image) : null,
-    levels: null
+    // A song that was never measured gets them a little later.
+    levels: look && levelsOf(look)
   }
-}
-
-/** The running total at a point between two slices. */
-export function totalAt(total: Float64Array, slice: number): number {
-  const p = clamp(slice, 0, SLICES)
-  const i = Math.floor(p)
-  return total[i] + (i < SLICES ? (total[i + 1] - total[i]) * (p - i) : 0)
-}
-
-/** Average level of one band between two slices. */
-export function levelBetween(total: Float64Array, from: number, to: number): number {
-  return Math.sqrt(Math.max(0, totalAt(total, to) - totalAt(total, from)) / Math.max(1e-6, to - from))
-}
-
-/** How loud the song is around a moment (seconds), all bands together. */
-export function loudAt(levels: Levels, duration: number, seconds: number, half: number): number {
-  const a = ((seconds - half) / duration) * SLICES
-  const b = ((seconds + half) / duration) * SLICES
-  const sum = levels.totals.reduce((s, total) => s + totalAt(total, b) - totalAt(total, a), 0)
-  return Math.sqrt(sum / (b - a))
-}
-
-const RATE = 16000
-const LONGEST_SECONDS = 600
-const remembered = new Map<string, Levels>()
-
-/** Splits the whole song into bass (up to 180 Hz), mids and highs (from 2,500 Hz) and measures how
- *  loud each is from start to end. The browser does the heavy part off the main thread. Songs over
- *  ten minutes are skipped (too much memory); the visuals then go by ear alone. */
-export async function measureLevels(track: Track): Promise<Levels | null> {
-  const known = remembered.get(track.contentHash)
-  if (known) return known
-  if (track.durationSeconds !== null && track.durationSeconds > LONGEST_SECONDS) return null
-
-  const file = await (await fetch(`app-audio://t${track.id}`)).arrayBuffer()
-  const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(file)
-  if (audio.duration > LONGEST_SECONDS) return null
-
-  const context = new OfflineAudioContext(3, audio.length, RATE)
-  const source = context.createBufferSource()
-  source.buffer = audio
-  const merger = context.createChannelMerger(3)
-  const bands: [BiquadFilterType, number][][] = [[['lowpass', 180]], [['highpass', 180], ['lowpass', 2500]], [['highpass', 2500]]]
-  bands.forEach((edges, band) => {
-    let node: AudioNode = source
-    for (const [type, frequency] of edges) {
-      // Two in a row, for a steep edge.
-      for (let i = 0; i < 2; i++) {
-        const filter = context.createBiquadFilter()
-        filter.type = type
-        filter.frequency.value = frequency
-        filter.Q.value = -3.01
-        filter.channelCount = 1
-        filter.channelCountMode = 'explicit'
-        node.connect(filter)
-        node = filter
-      }
-    }
-    node.connect(merger, 0, band)
-  })
-  merger.connect(context.destination)
-  source.start()
-  const split = await context.startRendering()
-
-  const totals = [0, 1, 2].map(() => new Float64Array(SLICES + 1)) as Levels['totals']
-  for (let band = 0; band < 3; band++) {
-    const samples = split.getChannelData(band)
-    const total = totals[band]
-    for (let i = 0; i < SLICES; i++) {
-      const from = Math.floor((i * samples.length) / SLICES)
-      const to = Math.max(from + 1, Math.floor(((i + 1) * samples.length) / SLICES))
-      let sum = 0
-      for (let j = from; j < to && j < samples.length; j++) sum += samples[j] * samples[j]
-      total[i + 1] = total[i] + sum / (to - from)
-    }
-    // Lets the window answer clicks between bands.
-    await new Promise((resolve) => setTimeout(resolve))
-  }
-
-  const levels: Levels = { totals, top: 0.1 }
-  const parts = Array.from({ length: 60 }, (_, i) => loudAt(levels, audio.duration, (audio.duration * (i + 0.5)) / 60, 2))
-  levels.top = parts.sort((a, b) => a - b)[55] || 0.1
-  remembered.set(track.contentHash, levels)
-  if (remembered.size > 100) remembered.delete(remembered.keys().next().value as string)
-  return levels
 }

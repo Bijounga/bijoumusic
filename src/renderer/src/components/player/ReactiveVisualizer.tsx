@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Track } from '@shared/types'
 import { useAlbumArt } from '../../audio/useAlbumArt'
 import { usePlaybackStore } from '../../state/playbackStore'
-import { useTrackTagColors } from '../../hooks/useTrackTagColors'
+import { useMeterColors, type MeterColors } from '../../hooks/useMeterColors'
 import { tagColorForSlot } from '../../lib/tagColors'
 import { audioEngine } from '../../audio/AudioEngine'
 import { useThemeStore } from '../../state/themeStore'
@@ -27,10 +27,11 @@ const themeColor = cachedThemeColor
  *  explicitly rather than trusting however the analyser happens to behave once the
  *  underlying <audio> element is paused (that's not well-defined enough to rely on).
  *
- *  Always shows full-strength tag colors (blue fallback only when the track has
- *  no tags at all) — unlike the waveform panel, this doesn't fade toward the
- *  fallback via the waveform intensity slider, which is scoped to the waveform
- *  display specifically, not every tag-colored visual in the app.
+ *  Has the waveform's colors: bass at the top to mids at the bottom, on both sides,
+ *  or the track's tags in a circle. Those always at full strength (the theme's own
+ *  color only when the track has no tags at all) — unlike the waveform panel, this
+ *  doesn't fade toward the fallback via the waveform intensity slider, which is
+ *  scoped to the waveform display specifically, not every tag-colored visual in the app.
  *
  *  Reads theme tokens fresh on every draw (themeColor() below). While playing
  *  that's every frame; while paused it draws once, and the active theme is in
@@ -39,7 +40,7 @@ const themeColor = cachedThemeColor
  *  The backing store is only resized when the size actually changes — resetting
  *  canvas.width every frame reallocated it 60 times a second, which was a large
  *  share of the app's GPU-process load during playback. */
-function drawRing(canvas: HTMLCanvasElement, tagColors: string[], isPlaying: boolean): void {
+function drawRing(canvas: HTMLCanvasElement, { colors, ends }: MeterColors, isPlaying: boolean): void {
   const dpr = window.devicePixelRatio || 1
   const px = Math.round(CANVAS_SIZE * dpr)
   if (canvas.width !== px || canvas.height !== px) {
@@ -63,13 +64,15 @@ function drawRing(canvas: HTMLCanvasElement, tagColors: string[], isPlaying: boo
   ctx.lineCap = 'round'
 
   for (let i = 0; i < BAR_COUNT; i++) {
-    ctx.strokeStyle = tagColorForSlot(i, BAR_COUNT, tagColors, fallback)
+    // Fold the bar index into the usable (lower) bin range, mirrored, so both
+    // halves of the circle draw from the same lively data instead of the back
+    // half reading whatever's left in the near-silent high end.
+    const half = i < BAR_COUNT / 2 ? i : BAR_COUNT - 1 - i
+    ctx.strokeStyle = ends
+      ? tagColorForSlot(half, BAR_COUNT / 2, colors.slice(0, 2), fallback, true)
+      : tagColorForSlot(i, BAR_COUNT, colors, fallback)
     let magnitude = 0
     if (data) {
-      // Fold the bar index into the usable (lower) bin range, mirrored, so both
-      // halves of the circle draw from the same lively data instead of the back
-      // half reading whatever's left in the near-silent high end.
-      const half = i < BAR_COUNT / 2 ? i : BAR_COUNT - 1 - i
       const bin = Math.floor((half / (BAR_COUNT / 2)) * USABLE_BINS)
       // A square-root curve compresses the dynamic range so quiet bins still show
       // a visible bar instead of vanishing — raw byte values skew low for most
@@ -91,8 +94,8 @@ function drawRing(canvas: HTMLCanvasElement, tagColors: string[], isPlaying: boo
 function ReactiveVisualizer({ track }: { track: Track | null }): React.JSX.Element | null {
   const art = useAlbumArt(track)
   const isPlaying = usePlaybackStore((s) => s.isPlaying)
-  const tagColors = useTrackTagColors(track?.id)
-  const theme = useThemeStore((s) => s.theme)
+  const colors = useMeterColors(track, '--row-waveform-dim')
+  const theme = useThemeStore((s) => s.theme + s.tint)
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   // Animates only while playing; paused, the idle ring doesn't change, so it's
@@ -100,10 +103,10 @@ function ReactiveVisualizer({ track }: { track: Track | null }): React.JSX.Eleme
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !track) return
-    drawRing(canvas, tagColors, isPlaying)
+    drawRing(canvas, colors, isPlaying)
     if (!isPlaying) return
-    return startVisualLoop(() => drawRing(canvas, tagColors, isPlaying))
-  }, [track, isPlaying, tagColors, theme])
+    return startVisualLoop(() => drawRing(canvas, colors, isPlaying))
+  }, [track, isPlaying, colors, theme])
 
   if (!track) return null
 

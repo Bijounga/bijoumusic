@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Track } from '@shared/types'
 import { generateWaveformPeaks } from './generateWaveformPeaks'
+import { savePeaks } from './useCachedWaveformPeaks'
 import { useLibraryStore } from '../state/libraryStore'
 import { LruCache } from '../lib/lruCache'
 import { ensureBpm } from './ensureBpm'
@@ -54,7 +55,7 @@ export function useWaveformPeaks(track: Track | null): WaveformState {
 
         memoryCache.set(track!.contentHash, peaks)
         setState({ peaks, isLoading: false, failed: false })
-        void window.api.saveWaveformPeaks(track!.contentHash, peaks)
+        savePeaks(track!.contentHash, peaks)
         if (track!.durationSeconds === null) {
           void window.api.updateTrackDuration(track!.id, durationSeconds)
           setTrackDuration(track!.id, durationSeconds)

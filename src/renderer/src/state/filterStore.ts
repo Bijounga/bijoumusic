@@ -14,6 +14,8 @@ interface FilterState {
   selectedProjectId: number | null
   selectedFolder: FolderSelection | null
   selectedTagIds: number[]
+  /** Only songs without a mood: the "No mood yet" place of the Worlds theme. */
+  withoutMood: boolean
   selectedFavoriteLevel: number | null
   /** Empty = no energy filter; several levels match any of them (e.g. 3, 4, 5). */
   selectedEnergyLevels: number[]
@@ -44,6 +46,7 @@ export const useFilterStore = create<FilterState>((set, get) => ({
   selectedProjectId: null,
   selectedFolder: null,
   selectedTagIds: [],
+  withoutMood: false,
   selectedFavoriteLevel: null,
   selectedEnergyLevels: [],
   searchQuery: '',
@@ -70,7 +73,7 @@ export const useFilterStore = create<FilterState>((set, get) => ({
     const isOnlySelected = current.length === 1 && current[0] === tagId
     set({ selectedTagIds: isOnlySelected ? [] : [tagId] })
   },
-  clearTags: () => set({ selectedTagIds: [] }),
+  clearTags: () => set({ selectedTagIds: [], withoutMood: false }),
   toggleFavoriteLevel: (level) => {
     set({ selectedFavoriteLevel: get().selectedFavoriteLevel === level ? null : level })
   },
@@ -85,6 +88,7 @@ export const useFilterStore = create<FilterState>((set, get) => ({
       selectedProjectId: null,
       selectedFolder: null,
       selectedTagIds: [],
+      withoutMood: false,
       selectedFavoriteLevel: null,
       selectedEnergyLevels: [],
       searchQuery: '',

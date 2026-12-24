@@ -1,6 +1,7 @@
 import { css } from './color'
 import type { Live } from './live'
-import { SLICES, bpmText, clock, levelBetween } from './song'
+import { SLICES, levelBetween } from '../audio/songLevels'
+import { bpmText, clock } from './song'
 
 const HEAVY = '900 $px "Arial Black","Segoe UI Black",sans-serif'
 const MONO = 'Consolas,Menlo,monospace'

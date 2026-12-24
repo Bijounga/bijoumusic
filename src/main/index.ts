@@ -16,7 +16,7 @@ import { registerBookmarksIpc } from './ipc/bookmarks.ipc'
 import { registerSettingsIpc } from './ipc/settings.ipc'
 import { registerPremiereIpc } from './ipc/premiere.ipc'
 import { registerDownloaderIpc } from './ipc/downloader.ipc'
-import { registerWindowIpc } from './ipc/window.ipc'
+import { MAC_BUTTONS, registerWindowIpc } from './ipc/window.ipc'
 import { attachDisplayZoom } from './displayZoom'
 import { registerMiniPlayer, registerMiniPlayerIpc } from './miniPlayer'
 import { perfLog, startPerfWatchdog } from './perfLog'
@@ -73,7 +73,7 @@ function createWindow(): void {
     // Windows: frameless so each theme can draw its own title bar (components/layout/
     // TitleBar), while Windows still provides resize edges, snapping and the shadow.
     // Mac: the system's own traffic-light buttons, inset into our title bar.
-    ...(isMac ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 14, y: 9 } } : { frame: false }),
+    ...(isMac ? { titleBarStyle: 'hidden' as const, trafficLightPosition: MAC_BUTTONS } : { frame: false }),
     autoHideMenuBar: true,
     backgroundColor: '#0b0d10',
     icon: getAppIconPath(),

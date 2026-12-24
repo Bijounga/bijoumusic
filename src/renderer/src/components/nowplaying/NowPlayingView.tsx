@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Track } from '@shared/types'
+import { measuredLevels } from '../../audio/songLook'
 import { loadAlbumArt } from '../../audio/useAlbumArt'
 import { useTransportControls } from '../../hooks/useTransportControls'
 import { css } from '../../nowplaying/color'
-import { buildSong, clock, measureLevels, withoutExtension } from '../../nowplaying/song'
+import { buildSong, clock, withoutExtension } from '../../nowplaying/song'
 import { createStage, type Stage } from '../../nowplaying/stage'
 import { VISUALS, fitsFor, headStyle } from '../../nowplaying/visuals'
 import { useKeybindStore } from '../../state/keybindStore'
@@ -92,12 +93,8 @@ function NowPlayingView({ track, visibleTracks }: Props): React.JSX.Element {
     }
     void show()
     const timer = setTimeout(() => {
-      measureLevels(latest.current.track).then(
-        (levels) => wanted && levels && stageRef.current?.update({ levels }),
-        () => {
-          // An unreadable file: the visuals go by ear alone.
-        }
-      )
+      // Without them (an unreadable file), the visuals go by ear alone.
+      void measuredLevels(latest.current.track).then((levels) => wanted && levels && stageRef.current?.update({ levels }))
     }, MEASURE_AFTER_MS)
     return () => {
       wanted = false

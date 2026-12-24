@@ -116,6 +116,9 @@ export interface MiniPlayerState {
   duration: number
   /** The main window's theme id, so the mini player always matches it. */
   theme: string
+  /** Stylesheet variables with the colors of the moment, for the themes that take them from what is
+   *  playing. */
+  colors: Record<string, string>
   /** 0 to MAX_VOLUME (2 = 200%). */
   volume: number
 }
